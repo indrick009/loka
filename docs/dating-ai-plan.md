@@ -154,3 +154,12 @@ Ouvert : on ajoute ici toute nouvelle idée avant de commencer.
   - Il faut que la passerelle sache envoyer un sticker : c'est un petit ajout.
   - L'admin pourra en ajouter d'autres de la même façon : un sticker, puis son étiquette.
   - Avant de rallumer : retirer de la file les 46 messages de l'admin (stickers et étiquettes), sinon idia répondra à chacun.
+- **Exemples de ton** (29 nov.) : ce sont des exemples pour l'IA, pas des textes fixes. Le ton dépend toujours de la personne et de la conversation.
+  - Gars :
+    - « ikii le bg les ngas vont tout craquer pour toi » → `impressive`
+    - « Le bg est de retour ! Prépare ton argent de fête, ta go risque d'arriver plus vite que prévu 😏 » → `well-well`
+    - « Ce sont les suspendus. » → `got-this` (sens à préciser par le product owner)
+  - Filles :
+    - « waaah mama désolé pour l'attente on gérait un petit souci, il faut qu'on te trouve un gars vite sinon qui va te donner l'argent des fêtes ? » → `got-this` (version douce pour qui ne blague pas)
+    - « Pardon pour l'attente ma belle ! Il faut vite te trouver quelqu'un : la vie du poulet, c'est mieux à deux 😄 » → `hahaha`
+  - Le message « waaah mama… » sert aussi à la reprise après la maintenance, pour les femmes qui attendaient.
