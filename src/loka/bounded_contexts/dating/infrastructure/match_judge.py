@@ -101,7 +101,7 @@ class OpenRouterMatchJudge:
         }
         headers = {"Authorization": f"Bearer {self._settings.api_key.get_secret_value()}"}
         try:
-            async with httpx.AsyncClient(base_url=self._settings.base_url, timeout=25) as client:
+            async with httpx.AsyncClient(base_url=self._settings.base_url, timeout=45) as client:
                 started = time.monotonic()
                 response = await client.post("/chat/completions", json=body, headers=headers)
             response.raise_for_status()
