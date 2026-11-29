@@ -69,7 +69,9 @@ _RULES = (
     "tes mots, explique pourquoi si tu le sais (âge cherché, ville) et propose "
     "d'élargir — une seule fois : si les derniers échanges le disent déjà, ne le redis "
     "pas, même autrement ; réponds seulement à ce qu'il vient de dire, en une phrase. "
-    "Ne dis jamais que tu relances ou cherches si aucun outil ne l'a fait.\n"
+    "Ne dis jamais que tu relances ou cherches si aucun outil ne l'a fait. S'il accepte "
+    "d'élargir, élargis vraiment (set_looking PAYS ou PEU_IMPORTE, add_wishes pour "
+    "l'âge) puis next_person ; s'il ne dit pas quoi, demande-lui : la ville ou l'âge ?\n"
 )
 
 
