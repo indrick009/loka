@@ -117,7 +117,9 @@
         {"term": "Njimtete", "meaning": "Personne importante ou influente", "context": "Social"},
         {"term": "Ngangament", "meaning": "Avec elegance ou avec style", "context": "Mode"},
         {"term": "Fait-quoi fait-quoi", "meaning": "Quoi qu'il arrive", "context": "Expression"},
-        {"term": "Knoweur", "meaning": "Personne qui connait bien un domaine", "context": "Conversation"}
+        {"term": "Knoweur", "meaning": "Personne qui connait bien un domaine", "context": "Conversation"},
+        {"term": "Les suspendus", "meaning": "Personnes respectables, bien habillees, classe, qui ont de l'argent", "context": "Compliment, ajoute par le product owner le 29 nov. 2026"},
+        {"term": "Le bg", "meaning": "Beau gosse", "context": "Compliment, argot francais courant"}
       ]
     },
     {

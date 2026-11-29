@@ -158,7 +158,7 @@ Ouvert : on ajoute ici toute nouvelle idée avant de commencer.
   - Gars :
     - « ikii le bg les ngas vont tout craquer pour toi » → `impressive`
     - « Le bg est de retour ! Prépare ton argent de fête, ta go risque d'arriver plus vite que prévu 😏 » → `well-well`
-    - « Ce sont les suspendus. » → `got-this` (sens à préciser par le product owner)
+    - « Ce sont les suspendus. » → `got-this`. Les suspendus = des hommes respectables, bien habillés, classe, qui ont de l'argent. Pour féliciter un membre dont le profil et la photo le montrent ; jamais pour affirmer que quelqu'un a de l'argent si son profil ne le dit pas.
   - Filles :
     - « waaah mama désolé pour l'attente on gérait un petit souci, il faut qu'on te trouve un gars vite sinon qui va te donner l'argent des fêtes ? » → `got-this` (version douce pour qui ne blague pas)
     - « Pardon pour l'attente ma belle ! Il faut vite te trouver quelqu'un : la vie du poulet, c'est mieux à deux 😄 » → `hahaha`
