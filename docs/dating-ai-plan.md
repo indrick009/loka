@@ -1,7 +1,26 @@
 # idia Rencontre piloté par l'IA — plan
 
-Statut : plan, rien de construit. Branche `feat/dating-agent`. Rien en prod avant le test (étape 4).
-Ouvert : on ajoute ici toute nouvelle idée avant de commencer.
+Statut (29 nov.) : construit sur la branche `feat/dating-agent`, testé au banc, **pas en prod**.
+Ouvert : on ajoute ici toute nouvelle idée.
+
+## Avancement (29 nov. 2026)
+
+- **0. Photo :** fait.
+  - Un seul appel (contrôle et contact), refus des captures d'écran, conseil sans blocage, lecture du teint, de l'âge apparent et de l'allure rangée dans les traits, écart d'âge noté dans le journal, mots de l'IA dans la langue et sur le ton du membre.
+  - Testé sur des images fabriquées ; il manque des photos de visage nous appartenant.
+  - Fichiers : `dating/domain/photo_check.py`, `dating/infrastructure/photo_judge.py`, `turns._look`.
+- **1. Index :** différé, et c'est voulu. Avec une centaine de membres, la recherche reste `ranked_for` (filtres absolus et score dans les deux sens), puis l'IA lit une liste courte de 12 candidats. pgvector viendra derrière la même interface quand le nombre de membres l'exigera ; il faudra aussi un fournisseur d'empreintes multilingue.
+- **2. Entremetteuse :** fait. Le juge lit les réponses passées et leurs raisons, les traits (dont la lecture des photos) et les critères des deux côtés ; il ne cite jamais le teint ni l'âge apparent.
+- **3. Agent de conversation :** fait. C'est une boucle d'outils Pydantic AI (`dating/infrastructure/dating_agent.py`, `conversation/conductor.py`) :
+  - les outils : `answer_proposal`, `give_reason`, `next_person`, `show_photo`, `add_wishes`, `set_looking`, `withdraw`, `send_sticker` ;
+  - les règles tenues par le code : un oui ou une suppression seulement sur les mots recopiés du message, une personne à la fois, les filtres absolus ;
+  - les rustines à regex sont supprimées.
+- **4. Test :** les bancs `agent_bench.py` et `sim_bench.py` (dans le scratchpad) tournent sur une transaction annulée à la fin, et rien n'est envoyé. Une IA joue chaque membre d'après son profil et ses vrais messages ; des contrôles vérifient les répétitions, les numéros, les oui non dits, les réponses vides et les oubliés. L'horloge accélérée des relances n'est **pas** encore simulée.
+- **Stickers :** la passerelle envoie `stickers/` comme sticker (`deploy/wwebjs/src/outbound.js`), il faut redéployer la passerelle.
+- **Avant la prod :**
+  - retirer de la file les 46 messages de l'admin ;
+  - activer avec `DATING__AGENT=test` et `DATING__AGENT_PHONES` sur les numéros de test, puis `on` ;
+  - choisir le fournisseur d'IA.
 
 ## Ce qu'on retient (27 nov. 2026)
 
