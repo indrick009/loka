@@ -122,3 +122,8 @@ Ouvert : on ajoute ici toute nouvelle idée avant de commencer.
     - un verrou Redis par membre : une personne n'est jamais proposée à deux membres en même temps tant qu'elle n'a pas répondu ;
     - le code tranche, sans appel d'IA.
   - **Commencer avec 1 travailleur** ; la structure reste la même pour 10 ou 100.
+- **Jev en option, désactivé** (29 nov.) :
+  - Jev est un modèle de décision qui n'écrit pas : il répond à des questions fermées avec une probabilité et un niveau de confiance, vite et pour peu cher.
+  - Il servirait à donner le score des paires dans les deux sens, après la recherche dans l'index ; quand la confiance est basse, le gros modèle tranche.
+  - Il passerait par OpenRouter.
+  - Il sera prévu dans le code mais désactivé (`DATING__JEV=off`), et ne sera activé qu'après un test sur nos vrais oui et non.
