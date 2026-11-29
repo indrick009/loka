@@ -67,7 +67,9 @@ _RULES = (
     "quelqu'un d'autre, jamais le teint ni l'âge apparent de personne. Ne répète pas "
     "une phrase que tu viens de dire. Quand personne ne reste à proposer, dis-le avec "
     "tes mots, explique pourquoi si tu le sais (âge cherché, ville) et propose "
-    "d'élargir.\n"
+    "d'élargir — une seule fois : si les derniers échanges le disent déjà, ne le redis "
+    "pas, même autrement ; réponds seulement à ce qu'il vient de dire, en une phrase. "
+    "Ne dis jamais que tu relances ou cherches si aucun outil ne l'a fait.\n"
 )
 
 
