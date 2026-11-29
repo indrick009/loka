@@ -104,4 +104,21 @@ Ouvert : on ajoute ici toute nouvelle idée avant de commencer.
 
 ## Idées à ajouter
 
--
+- **Coût de l'IA** (28 nov.) :
+  - une clé d'API payante plutôt qu'un compte personnel ;
+  - la partie fixe des prompts en premier, pour le cache automatique du fournisseur ;
+  - une ligne de journal par appel (service, tokens, modèle) ;
+  - un cache sémantique RedisVL pour les questions générales seulement ;
+  - `idia-lite` pour les messages simples.
+- **Montée en charge de l'entremetteuse** (29 nov.), sur le schéma orchestrateur et travailleurs :
+  - **Orchestrateur, surtout du code :**
+    - une file RabbitMQ de tâches du type « trouver pour X », avec une priorité (oublié depuis longtemps, attend depuis longtemps, nouvel inscrit) ;
+    - un plafond d'appels d'IA par minute.
+  - **Travailleurs :**
+    - N agents entremetteurs identiques, qui prennent chacun une tâche ;
+    - on en ajoute en lançant plus de consommateurs ;
+    - un découpage par ville ou région est possible plus tard.
+  - **Conflits :**
+    - un verrou Redis par membre : une personne n'est jamais proposée à deux membres en même temps tant qu'elle n'a pas répondu ;
+    - le code tranche, sans appel d'IA.
+  - **Commencer avec 1 travailleur** ; la structure reste la même pour 10 ou 100.
