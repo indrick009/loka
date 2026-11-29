@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 
 from loka.bounded_contexts.conversation.application.plugs.forms import ask_field, say, stored
 from loka.bounded_contexts.conversation.application.plugs.turn import PlugDesk, PlugTurn, Steer
@@ -54,7 +54,7 @@ from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent
 from loka.bounded_contexts.dating.domain.faces import FaceReader, same_person
 from loka.bounded_contexts.dating.domain.judge import SHORTLIST, MatchJudge
 from loka.bounded_contexts.dating.domain.matching import appeal, best_candidates
-from loka.bounded_contexts.dating.domain.photo_check import PhotoCheck
+from loka.bounded_contexts.dating.domain.photo_check import PhotoCheck, PhotoReading
 from loka.bounded_contexts.dating.domain.profile import ADULT_AGE, LOOKING, Profile
 from loka.bounded_contexts.dating.domain.profile_reader import ProfileReader
 from loka.bounded_contexts.dating.domain.store import DatingStore
@@ -64,6 +64,17 @@ from loka.bounded_contexts.dating.domain.talk_reader import TalkReader
 from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact, payer_answer
 from loka.bounded_contexts.payment.domain.contact_unlock import DATING as DATING_PURPOSE
 from loka.shared.infrastructure.conversation_log import journal
+
+# A photo that looks this many years away from the age said is looked at.
+AGE_GAP = 10
+
+
+@dataclass(frozen=True, slots=True)
+class _Look:
+    refused: str = ""
+    advice: str = ""
+    reading: PhotoReading = field(default_factory=PhotoReading)
+
 
 # Never taken from a passing remark: the description is asked with its privacy
 # promise. Where to look is kept when said, and still asked after the
@@ -218,12 +229,12 @@ class DatingTurns:
         if isinstance(photo, str) and photo and question in (None, BACK_KEY):
             # A photo once the profile exists replaces the profile's: Jerry was
             # told he could, then nothing happened (journal of 24 Nov, 11:32).
-            refused = await self._refusal(photo, turn.language, member.sex)
-            if refused:
-                return await self._close(turn, desk, refused)
-            await self._store.update_photo(user, photo)
-            await self._read_face(replace(member, photo_key=photo))
-            return await self._close(turn, desk, texts.photo_updated(turn.language))
+            look = await self._look(photo, turn, member.sex)
+            if look.refused:
+                return await self._close(turn, desk, look.refused)
+            await self._keep_photo(member, photo, look)
+            updated = texts.photo_updated(turn.language)
+            return await self._close(turn, desk, f"{updated} {look.advice}".strip())
         in_thread = question in (None, BACK_KEY, LIKE_KEY, REASON_KEY) or turn.fresh
         if conducting and in_thread and self._conductor is not None:
             # The model reads the message with the whole situation; the rules
@@ -283,12 +294,12 @@ class DatingTurns:
             # « Je veux changer ma photo » mid-talk: the photo captioned
             # « profil » is hers, not one for the other (journal of 25 Nov
             # 2026, 12:48). The talk goes on.
-            refused = await self._refusal(photo, turn.language, member.sex)
-            if not refused:
-                await self._store.update_photo(user, photo)
-                await self._read_face(replace(member, photo_key=photo))
+            look = await self._look(photo, turn, member.sex)
+            if not look.refused:
+                await self._keep_photo(member, photo, look)
+            updated = f"{texts.photo_updated(turn.language)} {look.advice}".strip()
             return say(
-                refused or texts.photo_updated(turn.language),
+                look.refused or updated,
                 question=str(question),
                 step=FlowStep.COLLECT_CHOICE,
                 voiced=False,
@@ -474,15 +485,15 @@ class DatingTurns:
                 turn, step=FlowStep.COLLECT_FIELD, question_key=PHOTO_KEY, context={}
             )
             return say(texts.photo_needed(lang), question=PHOTO_KEY, voiced=False)
-        refused = await self._refusal(photo, lang, member.sex)
-        if refused:
+        look = await self._look(photo, turn, member.sex)
+        if look.refused:
             await desk.settle(
                 turn, step=FlowStep.COLLECT_FIELD, question_key=PHOTO_KEY, context={}
             )
-            return say(refused, question=PHOTO_KEY, voiced=False)
-        await self._store.update_photo(member.user_id, photo)
-        member = replace(member, photo_key=photo)
-        return await self._propose(turn, desk, member, prefix=texts.photo_updated(lang))
+            return say(look.refused, question=PHOTO_KEY, voiced=False)
+        member = await self._keep_photo(member, photo, look)
+        prefix = f"{texts.photo_updated(lang)} {look.advice}".strip()
+        return await self._propose(turn, desk, member, prefix=prefix)
 
     async def _relation(self, turn: PlugTurn, desk: PlugDesk, user: uuid.UUID) -> TurnOutcome:
         """Contacts exchanged: proposed to nobody until the member says it did not work.
@@ -546,11 +557,12 @@ class DatingTurns:
             await self._store.refuse_minor(user, now=turn.now)
             return await self._close(turn, desk, texts.minor(lang))
         new_photo = turn.facts.get("photo")
-        refused = (
-            await self._refusal(new_photo, lang, known.get("sex"))
+        look = (
+            await self._look(new_photo, turn, known.get("sex"))
             if isinstance(new_photo, str)
-            else ""
+            else _Look()
         )
+        refused = look.refused
         if refused:
             known = {name: value for name, value in known.items() if name != "photo"}
         missing = DATING.missing(turn.flow, known)
@@ -574,7 +586,8 @@ class DatingTurns:
         await self._store.add(member)
         member = await self._read(member)
         member = await self._read_face(member)
-        prefix = texts.ready(lang)
+        member = await self._keep_reading(member, look)
+        prefix = f"{texts.ready(lang)} {look.advice}".strip()
         twin = next(
             (
                 other
@@ -658,17 +671,47 @@ class DatingTurns:
             media=other.photo_key or None,
         )
 
-    async def _refusal(self, photo: str | None, language: str, sex: object = None) -> str:
-        """Why this photo cannot be the profile's, or ``""`` when it can."""
+    async def _look(self, photo: str | None, turn: PlugTurn, sex: object = None) -> _Look:
+        """The photo looked at once: refused, kept with an advice, or kept."""
+        language = turn.language
         if not photo or self._photos is None:
-            return ""
-        verdict = await self._photos.check(photo, sex=sex if isinstance(sex, str) else None)
+            return _Look()
+        verdict = await self._photos.check(
+            photo,
+            sex=sex if isinstance(sex, str) else None,
+            language=language,
+            said=turn.text or None,
+        )
         if not verdict.ok:
-            return texts.photo_refused(verdict.reason, language)
-        if await self._photos.shows_contact(photo):
+            return _Look(refused=verdict.message or texts.photo_refused(verdict.reason, language))
+        contact = verdict.contact
+        if contact is None:
+            contact = await self._photos.shows_contact(photo)
+        if contact:
             # The profile photo is shown before any match: no number on it either.
-            return texts.photo_refused("CONTACT", language)
-        return ""
+            return _Look(refused=texts.photo_refused("CONTACT", language))
+        advice = ""
+        if verdict.advice:
+            advice = verdict.message or texts.photo_advice(language)
+        return _Look(advice=advice, reading=verdict.reading)
+
+    async def _keep_photo(self, member: Profile, photo: str, look: _Look) -> Profile:
+        await self._store.update_photo(member.user_id, photo)
+        member = await self._read_face(replace(member, photo_key=photo))
+        return await self._keep_reading(member, look)
+
+    async def _keep_reading(self, member: Profile, look: _Look) -> Profile:
+        """What the photo shows, into the traits the wishes are matched against."""
+        read = look.reading.traits()
+        if not read:
+            return member
+        apparent = look.reading.apparent_age
+        if apparent and abs(apparent - member.age) >= AGE_GAP:
+            # Kept, not refused: the team looks (decision of 27 Nov 2026).
+            journal("dating_photo_age_gap", str(member.user_id), age=member.age, looks=apparent)
+        traits = {**member.traits, **read}
+        await self._store.update_attributes(member.user_id, traits, member.wishes)
+        return replace(member, traits=traits)
 
     async def _quoted(self, member: Profile, turn: PlugTurn) -> Profile | None:
         """The profile proposed in the message this one replies to, if any.

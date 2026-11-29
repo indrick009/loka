@@ -13,7 +13,13 @@ from typing import Any
 
 import httpx
 
-from loka.bounded_contexts.dating.domain.photo_check import REASONS, PhotoVerdict
+from loka.bounded_contexts.dating.domain.photo_check import (
+    ADVICE,
+    REASONS,
+    SKIN_TONES,
+    PhotoReading,
+    PhotoVerdict,
+)
 from loka.shared.infrastructure.ai_usage import RecordUsage, tokens_of
 from loka.shared.infrastructure.config.settings import AISettings
 from loka.shared.infrastructure.logging import get_logger
@@ -23,20 +29,34 @@ _logger = get_logger(__name__)
 _MAX_BYTES = 6_000_000
 _PROMPT = (
     "Tu vérifies la photo de profil d'un service de rencontre au Cameroun. Elle doit être "
-    "une vraie photo de la personne elle-même : un seul adulte, visage bien visible, photo "
-    "prise par elle ou un proche (selfie, photo de téléphone). Réponds en JSON : "
-    '{"ok": true|false, "reason": "AI"|"STOCK"|"CELEBRITY"|"NO_FACE"|"GROUP"|"CHILD"|'
-    '"NOT_PHOTO"|"OTHER_SEX"|null}. AI = visage généré par IA (portrait carré '
-    "parfaitement centré, peau "
-    "trop lisse, arrière-plan flou ou déformé, artefacts, taches, oreilles ou cheveux "
-    "incohérents, style thispersondoesnotexist) ou photo fortement retouchée par un filtre. "
-    "STOCK = photo de banque d'images, de publicité ou de mannequin professionnel. "
-    "CELEBRITY = personne célèbre. NO_FACE = pas de visage net. GROUP = plusieurs personnes "
-    "sans savoir laquelle. CHILD = un enfant. NOT_PHOTO = dessin, capture d'écran, objet. "
-    "Sans visage humain net et reconnaissable (paysage, objet, animal, fleur, dos, "
-    "silhouette lointaine, image quelconque), ok = false avec NO_FACE, même dans le "
-    "doute. Dans le doute seulement sur une photo de téléphone ordinaire montrant "
-    "bien un visage, ok = true."
+    "une vraie photo de la personne elle-même : un adulte, visage bien visible, photo "
+    "prise par elle ou un proche (selfie, photo de téléphone).\n"
+    "ok = false, avec reason, si : AI = visage généré par IA (portrait carré parfaitement "
+    "centré, peau trop lisse, arrière-plan flou ou déformé, artefacts, oreilles ou "
+    "cheveux incohérents) ; STOCK = banque d'images, publicité, mannequin professionnel ; "
+    "CELEBRITY = personne célèbre ; NO_FACE = pas de visage humain net (paysage, objet, "
+    "animal, dos, silhouette lointaine), même dans le doute ; GROUP = plusieurs personnes "
+    "sans savoir laquelle ; CHILD = un enfant ou une personne qui paraît mineure ; "
+    "SCREENSHOT = capture d'écran de TikTok, Facebook, Instagram, WhatsApp ou d'un écran "
+    "(boutons, icônes, cœurs, commentaires, filigrane, barre d'état, photo d'un écran) ; "
+    "NOT_PHOTO = dessin, objet, image quelconque.\n"
+    "Sinon ok = true. advice, si la photo est gardée mais mériterait d'être remplacée "
+    "pour que ceux qui la recevront voient bien la personne : BLURRY (floue), DARK "
+    "(trop sombre), FILTER (filtre fort), SMALL_FACE (visage trop petit, trop loin), "
+    "SEVERAL (plusieurs personnes mais on voit laquelle) ; null si elle est bonne.\n"
+    "contact = true si l'image montre un moyen de joindre quelqu'un (numéro, pseudo, QR "
+    "code, e-mail, adresse précise).\n"
+    "Lis aussi la personne, sans jugement, pour respecter les critères que d'autres "
+    "membres donnent eux-mêmes (jamais montré à personne) : skin_tone = « claire », "
+    "« brune » ou « noire » comme on le dit au Cameroun, ou null si on ne voit pas bien ; "
+    "apparent_age = l'âge qu'elle paraît (nombre) ; look = 2 à 4 mots sur son allure "
+    "(« élégant, souriant », « sportive, décontractée »).\n"
+    "message : seulement si ok = false ou advice, une ou deux phrases à la personne, en "
+    "{language}, chaleureuses, qui disent simplement ce qui ne va pas et invitent à "
+    "envoyer une autre photo (pour un advice : « si tu peux », la photo est déjà gardée). "
+    "Parle comme elle parle : {register}. Jamais de mot blessant sur son physique.\n"
+    'Réponds en JSON : {{"ok": true|false, "reason": null, "advice": null, "contact": '
+    'false, "skin_tone": null, "apparent_age": null, "look": null, "message": null}}.'
 )
 _SEX = {
     "HOMME": "La personne dit être un homme",
@@ -69,7 +89,14 @@ class OpenRouterPhotoJudge:
         self._settings = settings
         self._storage = storage
 
-    async def check(self, object_key: str, *, sex: str | None = None) -> PhotoVerdict:
+    async def check(
+        self,
+        object_key: str,
+        *,
+        sex: str | None = None,
+        language: str = "fr",
+        said: str | None = None,
+    ) -> PhotoVerdict:
         try:
             data, content_type = await self._storage.get(object_key)
         except MediaStoreError as exc:
@@ -78,14 +105,27 @@ class OpenRouterPhotoJudge:
         if len(data) > _MAX_BYTES or not content_type.startswith("image/"):
             return PhotoVerdict(ok=True)
         image = f"data:{content_type};base64,{base64.b64encode(data).decode()}"
+        prompt = _PROMPT.format(
+            language="français" if language.startswith("fr") else "anglais",
+            register=(
+                f"elle vient d'écrire « {said[:200]} »"
+                if said
+                else "tutoie si elle tutoie, sinon reste simple et poli"
+            ),
+        )
+        if sex in _SEX:
+            prompt = f"{prompt} {_SEX_RULE.format(said=_SEX[sex])}"
         for model in dict.fromkeys((self._settings.default_model, self._settings.fallback_model)):
-            payload = await self._ask(model, image, sex)
+            payload = await self._call(model, prompt, image, max_tokens=400)
             if payload is not None and isinstance(payload.get("ok"), bool):
-                reason = payload.get("reason")
-                verdict = PhotoVerdict(
-                    ok=payload["ok"], reason=reason if reason in REASONS else None
+                verdict = _verdict(payload)
+                _logger.info(
+                    "dating_photo_checked",
+                    ok=verdict.ok,
+                    reason=verdict.reason,
+                    advice=verdict.advice,
+                    contact=verdict.contact,
                 )
-                _logger.info("dating_photo_checked", ok=verdict.ok, reason=verdict.reason)
                 return verdict
         _logger.warning("dating_photo_check_unavailable")
         return PhotoVerdict(ok=True)
@@ -106,15 +146,13 @@ class OpenRouterPhotoJudge:
                 return bool(payload["contact"])
         return False
 
-    async def _ask(self, model: str, image: str, sex: str | None) -> dict[str, Any] | None:
-        prompt = f"{_PROMPT} {_SEX_RULE.format(said=_SEX[sex])}" if sex in _SEX else _PROMPT
-        return await self._call(model, prompt, image)
-
-    async def _call(self, model: str, prompt: str, image: str) -> dict[str, Any] | None:
+    async def _call(
+        self, model: str, prompt: str, image: str, *, max_tokens: int = 200
+    ) -> dict[str, Any] | None:
         body = {
             "model": model,
             "temperature": 0,
-            "max_tokens": 200,
+            "max_tokens": max_tokens,
             "response_format": {"type": "json_object"},
             "messages": [
                 {
@@ -150,3 +188,23 @@ class OpenRouterPhotoJudge:
             await self._record("dating_photo_check", model, tokens_in, tokens_out, elapsed)
         except Exception as exc:  # a ledger failure never costs the answer
             _logger.warning("ai_usage_not_recorded", error=type(exc).__name__)
+
+
+def _verdict(payload: dict[str, Any]) -> PhotoVerdict:
+    reason, advice = payload.get("reason"), payload.get("advice")
+    tone, age = payload.get("skin_tone"), payload.get("apparent_age")
+    look, message, contact = payload.get("look"), payload.get("message"), payload.get("contact")
+    return PhotoVerdict(
+        ok=bool(payload["ok"]),
+        reason=reason if reason in REASONS else None,
+        advice=advice if advice in ADVICE else None,
+        contact=contact if isinstance(contact, bool) else None,
+        reading=PhotoReading(
+            skin_tone=tone if tone in SKIN_TONES else None,
+            apparent_age=age if isinstance(age, int) and 12 <= age <= 99 else None,
+            look=str(look).strip()[:60] if isinstance(look, str) and look.strip() else None,
+        ),
+        message=str(message).strip()[:400]
+        if isinstance(message, str) and message.strip()
+        else None,
+    )

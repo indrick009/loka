@@ -231,6 +231,19 @@ def photo_refused(reason: str | None, language: str) -> str:
     )
 
 
+def photo_advice(language: str) -> str:
+    """A kept photo that would show the member better: asked once, never blocking."""
+    if _fr(language):
+        return (
+            "Ta photo est gardée 👍🏾 Si tu peux, envoie-en une plus nette où l'on voit bien "
+            "ton visage : ceux qui la recevront te verront mieux."
+        )
+    return (
+        "Your photo is kept 👍🏾 If you can, send a clearer one showing your face well: "
+        "people who receive it will see you better."
+    )
+
+
 def no_follow_up(other: Profile) -> str:
     """To a member whose yes got a no: the fact, never the word « refused »."""
     return (

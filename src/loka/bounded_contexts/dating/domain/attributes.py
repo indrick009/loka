@@ -37,11 +37,17 @@ BASE_KEYS: dict[str, str] = {
     "alcool": "boit : « oui » / « non » / « un peu »",
     "situation": "célibataire, divorcé(e), veuf/veuve…",
     "ville": "ville où la personne vit",
+    # Read from the photo (see ``photo_check``), never asked, never shown: only
+    # for a member who says « une fille claire » or « un homme noir ».
+    "teint": "teint de peau : « claire » / « brune » / « noire »",
 }
 
 # Keys whose value is one of a few: a value not found is another one.
 CATEGORICAL = frozenset(
-    ("ville", "religion", "tabac", "alcool", "enfants", "veut_enfants", "situation")
+    (
+        "ville", "religion", "tabac", "alcool", "enfants", "veut_enfants", "situation",
+        "teint",
+    )
 )
 
 # Facts a member is asked after saying yes to someone whose wishes need them,
