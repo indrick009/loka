@@ -128,7 +128,7 @@ Ouvert : on ajoute ici toute nouvelle idée avant de commencer.
   - Il passerait par OpenRouter.
   - Il sera prévu dans le code mais désactivé (`DATING__JEV=off`), et ne sera activé qu'après un test sur nos vrais oui et non.
 - **Le parler camerounais** (29 nov.) :
-  - Source : `docs/cameroon-expressions.json`, fourni par le product owner. Il est incomplet et imparfait, et sera corrigé à la fin.
+  - Source : `src/loka/shared/domain/knowledge/data/cameroon_expressions.json`, fourni par le product owner. Il est incomplet et imparfait, et sera corrigé à la fin.
   - L'IA le reçoit comme **guide**, jamais comme une liste de mots-clés dans le code : c'est le contexte qui tranche (« les gos » = les filles, pas « aller »).
   - Il est enrichi avec les expressions des vraies conversations (par exemple « bg », « un gar de 28 ans », « ?? »), chacune avec son sens dans le contexte.
   - Les expressions apprises en prod sont ajoutées après validation.
@@ -149,7 +149,7 @@ Ouvert : on ajoute ici toute nouvelle idée avant de commencer.
   - Le pidgin, plus tard.
 - **Les stickers** (29 nov.) :
   - L'admin (692617975) a envoyé 23 stickers, chacun avec son étiquette.
-  - Ils sont rangés dans MinIO sous `stickers/admin/<id>.webp` ; le catalogue en anglais est dans `docs/stickers.json`.
+  - Ils sont rangés dans MinIO sous `stickers/admin/<id>.webp` ; le catalogue en anglais est dans `src/loka/shared/domain/knowledge/data/stickers.json`.
   - L'IA choisit le sticker selon le moment (un match, un oui, un refus, une blague), seulement avec un membre qui écrit sur un ton familier, et jamais à la place d'une réponse.
   - Il faut que la passerelle sache envoyer un sticker : c'est un petit ajout.
   - L'admin pourra en ajouter d'autres de la même façon : un sticker, puis son étiquette.

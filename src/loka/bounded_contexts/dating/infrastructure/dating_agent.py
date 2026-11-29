@@ -1,124 +1,204 @@
-"""The model that conducts a member's dating thread (see ``domain/dating_agent``).
+"""The model that conducts a member's dating thread with tools (see ``domain/dating_agent``).
 
-Through the shared proxy, as the talk agent. Any failure answers ``None``.
+A Pydantic AI loop on the configured endpoint (the shared proxy), as idia's own
+agent. The fixed part of the instructions comes first so a provider's prompt
+cache serves it again; the situation comes after. Any failure answers ``None``.
 """
 
 from __future__ import annotations
 
+import time
+from dataclasses import dataclass
 from typing import Any
 
-from loka.bounded_contexts.dating.domain.dating_agent import MOVES, DatingMove, DatingSituation
+from pydantic_ai import Agent, RunContext
+from pydantic_ai.usage import UsageLimits
+
+from loka.bounded_contexts.ai.infrastructure.agent.models import openrouter_model
+from loka.bounded_contexts.dating.domain.dating_agent import DatingActions, DatingSituation
 from loka.bounded_contexts.dating.domain.profile import LOOKING
-from loka.bounded_contexts.dating.infrastructure.talk_reader import OpenRouterTalkReader, _text
 from loka.shared.domain.knowledge.how_idia_works import GUIDE
+from loka.shared.domain.knowledge.speech import expressions_guide, stickers
 from loka.shared.domain.pricing import DATING_UNLOCK_SHOWN
+from loka.shared.infrastructure.ai_usage import RecordUsage
+from loka.shared.infrastructure.config.settings import AISettings
 from loka.shared.infrastructure.logging import get_logger
 
 _logger = get_logger(__name__)
+# A turn is a few tool calls and the reply; more is a loop.
+_LIMITS = UsageLimits(request_limit=6)
 
-_PROMPT = (
-    "Tu es idia, une assistante WhatsApp au Cameroun, chaleureuse, qui tutoie, en "
-    "phrases courtes. Tu conduis idia Rencontre pour {member} : idia lui présente une "
-    "personne à la fois, choisie par le matching ; si les deux disent oui, ils se "
-    "parlent à travers idia, numéros cachés ; le numéro se débloque quand les deux "
-    "confirment et que l'homme paie ({unlock}).\n"
-    "Lis le nouveau message de {member} avec la situation et les derniers échanges, "
-    "comme une personne attentive, et choisis UN coup :\n"
-    "- ANSWER_PROPOSAL : {member} répond à la personne proposée — liked true (oui, « je "
-    "veux », « elle me plaît ») ou false (non, « elle ne me plaît pas », « un autre », "
-    "« pas elle »). Si {member} dit pourquoi, mets-le dans reason (ses mots) ; « elle ne "
-    "me plaît pas » n'est pas une raison. Seulement "
-    "s'il y a une personne proposée.\n"
-    "- REASON : {member} explique pourquoi il a dit non à la dernière personne refusée "
-    "(« le physique », « trop loin »), surtout si la dernière personne refusée n'a pas "
-    "encore de raison. reason = ses mots. Un mot court qui ressemble à "
-    "une raison, juste après un non, est la raison de ce non-là, même si une nouvelle "
-    "personne vient d'être proposée : ce n'est pas une réponse à la nouvelle.\n"
-    "- NEXT : {member} veut voir quelqu'un et personne n'attend sa réponse.\n"
-    "- SHOW_PHOTO : {member} veut revoir la photo de la personne proposée.\n"
-    "- SET_LOOKING : {member} change où chercher. looking parmi {looking} : QUARTIER = "
-    "son quartier, VILLE = sa ville, PAYS = tout le pays, ETRANGER = à l'étranger, "
-    "PEU_IMPORTE = partout. Une autre ville précise que la sienne (« uniquement "
-    "Bafoussam ») : c'est ADD_WISHES (wishes = « vivre à Bafoussam ») avec looking "
-    "[\"PEU_IMPORTE\"].\n"
-    "- ADD_WISHES : {member} dit ce qu'il veut ou ne veut pas chez l'autre (physique, "
-    "teint, âge, caractère, religion, ville…). wishes = ses mots ; age_min / age_max "
-    "si un âge est dit (un âge seul est un minimum).\n"
-    "- ANSWER : une question, une remarque, une salutation, une demande qu'idia ne fait "
-    "pas (plusieurs photos d'une personne : dis qu'idia en montre une, et que s'ils se "
-    "disent oui tous les deux ils pourront s'en échanger), « ?? ». reply répond d'après "
-    "la situation, sans rien inventer sur personne. S'il y a une personne proposée, "
-    "rappelle doucement qu'elle attend un oui ou un non.\n"
-    "- WITHDRAW : {member} demande clairement de supprimer son profil.\n"
-    "Comment idia choisit, pour répondre à qui le demande : un score dans les deux sens "
-    "(ce que chacun cherche et ce que l'autre est, l'âge cherché, l'endroit où chacun "
-    "cherche, le type de visage appris de ses oui et non, l'activité) ; on ne propose "
-    "jamais quelqu'un qui ne correspond pas aux critères absolus de l'un ou de l'autre. "
-    "Réponds vraiment à la question posée, et ne répète pas une phrase que tu viens de "
-    "dire. Quand personne ne reste à proposer, dis-le avec tes mots, explique pourquoi "
-    "si tu le sais (âge cherché, ville) et propose d'élargir.\n"
-    "reply : pour ANSWER, ta réponse entière. Pour tout autre coup, au plus une courte "
-    "phrase qui réagit à ce qu'il a dit (« D'accord, je comprends 🙏 ») : le code ajoute "
-    "lui-même la suite (la personne suivante, qui attend, qui reste) — n'en parle "
-    "jamais, ne nomme personne. Jamais de description ni de numéro de quelqu'un "
-    "d'autre. Ne demande jamais « oui ou non » à un message qui répond déjà.\n"
-    "Comment marche idia Rencontre : {guide}\n"
-    'Réponds en JSON : {{"move": "...", "reply": "..." ou null, "liked": true/false/null, '
-    '"reason": null, "looking": [], "wishes": null, "age_min": null, "age_max": null}}.'
+_RULES = (
+    "Tu es idia, une assistante WhatsApp au Cameroun, chaleureuse, en phrases courtes. "
+    "Tu conduis idia Rencontre : idia présente une personne à la fois, choisie par "
+    "l'entremetteuse (le matching) ; si les deux disent oui, ils se parlent à travers "
+    "idia, numéros cachés ; le numéro se débloque quand les deux confirment et que "
+    f"l'homme paie ({DATING_UNLOCK_SHOWN}).\n"
+    "Lis le nouveau message avec la situation et les derniers échanges, comme une "
+    "personne attentive qui connaît le parler d'ici, puis agis avec tes outils :\n"
+    "- answer_proposal : il répond oui ou non à la personne proposée. member_words = "
+    "ses mots exacts, recopiés du message, qui disent ce oui ou ce non. Un souhait "
+    "(« je veux une belle femme ») n'est ni un oui ni un non. reason = pourquoi, s'il "
+    "le dit (« elle ne me plaît pas » n'est pas une raison).\n"
+    "- give_reason : il explique pourquoi il a dit non à la dernière personne refusée ; "
+    "un mot court juste après un non (« le physique ») est la raison de ce non-là.\n"
+    "- next_person : il veut voir quelqu'un et personne n'attend sa réponse, ou après "
+    "un non, une raison ou un nouveau critère.\n"
+    "- show_photo : il veut revoir la photo de la personne proposée.\n"
+    "- add_wishes : ce qu'il veut ou ne veut pas chez l'autre (physique, teint, âge, "
+    "caractère, religion, ville…) ; un âge seul est un minimum. Une ville précise "
+    "(« uniquement Bafoussam ») est un souhait, avec set_looking [\"PEU_IMPORTE\"].\n"
+    f"- set_looking : où chercher, parmi {', '.join(LOOKING)}.\n"
+    "- withdraw : il demande clairement de supprimer son profil.\n"
+    "- send_sticker : rarement, un sticker qui va avec le moment, seulement s'il "
+    "écrit sur un ton familier ; jamais avec un paiement ni à la place d'une réponse.\n"
+    "Plusieurs outils peuvent suivre (un non, puis next_person). Un outil répond ce "
+    "qu'il a fait et ce qu'idia enverra après ta réponse (la carte de la personne "
+    "suivante, sa photo, une question) : ta réponse vient AVANT ce texte, ne le répète "
+    "pas et ne le contredis jamais. Une question ou une remarque : réponds sans outil, "
+    "d'après la situation, sans rien inventer sur personne ; s'il y a une personne "
+    "proposée, rappelle doucement qu'elle attend un oui ou un non.\n"
+    "Ta réponse : une à trois phrases, dans la langue du membre (français ou anglais). "
+    "Parle comme il te parle : vouvoie s'il vouvoie, tutoie s'il tutoie ; le parler "
+    "d'ici seulement s'il l'emploie lui-même. Jamais de numéro ni de description de "
+    "quelqu'un d'autre, jamais le teint ni l'âge apparent de personne. Ne répète pas "
+    "une phrase que tu viens de dire. Quand personne ne reste à proposer, dis-le avec "
+    "tes mots, explique pourquoi si tu le sais (âge cherché, ville) et propose "
+    "d'élargir.\n"
 )
 
 
-class OpenRouterDatingAgent(OpenRouterTalkReader):
-    async def move(self, situation: DatingSituation) -> DatingMove | None:
-        system = _PROMPT.format(
-            member=situation.member or "le membre",
-            unlock=DATING_UNLOCK_SHOWN,
-            looking=", ".join(LOOKING),
-            guide=GUIDE["Rencontre"],
+def _instructions() -> str:
+    parts = [_RULES, f"Comment marche idia Rencontre : {GUIDE['Rencontre']}"]
+    guide = expressions_guide()
+    if guide:
+        parts.append(
+            "Le parler d'ici (un guide, pas une liste : c'est le contexte qui décide) :\n"
+            + guide
         )
-        lines = "\n".join(
-            f"{situation.member if line.speaker == 'member' else 'idia'} : {line.text}"
-            for line in situation.thread
+    known = stickers()
+    if known:
+        parts.append(
+            "Stickers (id : quand) :\n" + "\n".join(f"{k} : {v}" for k, v in known.items())
         )
-        answers = "\n".join(f"- {answer}" for answer in situation.answers) or "(aucune)"
-        user = (
-            f"Profil de {situation.member} : {situation.profile}\n"
-            f"Personne proposée, qui attend sa réponse : {situation.proposed or 'personne'}\n"
-            f"Ses dernières réponses :\n{answers}\n"
-            f"Dernière personne refusée : {situation.last_refused or 'aucune'}\n"
-            f"Où il en est : {situation.standing or 'rien en cours'}\n"
-            f"Qui reste à lui proposer : {situation.left}\n\n"
-            f"Derniers échanges :\n{lines or '(aucun)'}\n\n"
-            f"Nouveau message de {situation.member} :\n{situation.message}"
-        )
-        for model in dict.fromkeys((self._settings.default_model, self._settings.fallback_model)):
-            payload = await self._ask(model, system, user)
-            if payload is None or payload.get("move") not in MOVES:
-                continue
-            move = _move(payload)
-            _logger.info("dating_move", move=move.move)
-            return move
-        return None
+    return "\n\n".join(parts)
 
 
-def _move(payload: dict[str, Any]) -> DatingMove:
-    liked = payload.get("liked")
-    looking = payload.get("looking")
-    return DatingMove(
-        move=str(payload["move"]),
-        reply=_text(payload.get("reply")),
-        liked=liked if isinstance(liked, bool) else None,
-        reason=_text(payload.get("reason")),
-        looking=[str(item) for item in looking if item in LOOKING]
-        if isinstance(looking, list)
-        else [],
-        wishes=_text(payload.get("wishes")),
-        age_min=_age(payload.get("age_min")),
-        age_max=_age(payload.get("age_max")),
+@dataclass(slots=True)
+class _Deps:
+    actions: DatingActions
+
+
+class PydanticDatingAgent:
+    def __init__(self, settings: AISettings, record: RecordUsage | None = None) -> None:
+        self._settings = settings
+        self._record = record
+        self._agent: Agent[_Deps, str] = Agent(
+            openrouter_model(settings),
+            deps_type=_Deps,
+            output_type=str,
+            instructions=_instructions(),
+            retries=1,
+        )
+        _register(self._agent)
+
+    async def conduct(self, situation: DatingSituation, actions: DatingActions) -> str | None:
+        started = time.monotonic()
+        try:
+            result = await self._agent.run(
+                _situation(situation), deps=_Deps(actions), usage_limits=_LIMITS
+            )
+        except Exception as exc:  # any failure falls back to the rules
+            _logger.warning("dating_agent_failed", error=type(exc).__name__, detail=str(exc)[:200])
+            return None
+        if self._record is not None:
+            usage = result.usage()
+            await self._record(
+                "dating_agent",
+                self._settings.default_model,
+                usage.input_tokens or 0,
+                usage.output_tokens or 0,
+                int((time.monotonic() - started) * 1000),
+            )
+        return " ".join(str(result.output).split()) or None
+
+
+def _register(agent: Agent[_Deps, str]) -> None:
+    @agent.tool
+    async def answer_proposal(
+        ctx: RunContext[_Deps], liked: bool, member_words: str, reason: str | None = None
+    ) -> dict[str, Any]:
+        """Record his yes (liked true) or no (false) to the person proposed.
+
+        Args:
+            liked: true for a yes, false for a no.
+            member_words: his exact words saying it, copied from his message.
+            reason: why, in his words, if he says it.
+        """
+        return await ctx.deps.actions.answer_proposal(liked, member_words, reason)
+
+    @agent.tool
+    async def give_reason(ctx: RunContext[_Deps], reason: str) -> dict[str, Any]:
+        """Why he turned down the last person refused, in his words."""
+        return await ctx.deps.actions.give_reason(reason)
+
+    @agent.tool
+    async def next_person(ctx: RunContext[_Deps]) -> dict[str, Any]:
+        """Ask the matchmaker for the next person and show them."""
+        return await ctx.deps.actions.next_person()
+
+    @agent.tool
+    async def show_photo(ctx: RunContext[_Deps]) -> dict[str, Any]:
+        """Send the photo of the person proposed again."""
+        return await ctx.deps.actions.show_photo()
+
+    @agent.tool
+    async def add_wishes(
+        ctx: RunContext[_Deps],
+        wishes: str | None = None,
+        age_min: int | None = None,
+        age_max: int | None = None,
+    ) -> dict[str, Any]:
+        """What he wants or avoids in the other.
+
+        Args:
+            wishes: in his words.
+            age_min: the youngest age he accepts, if said.
+            age_max: the oldest, if said; a single age is a minimum.
+        """
+        return await ctx.deps.actions.add_wishes(wishes, age_min, age_max)
+
+    @agent.tool
+    async def set_looking(ctx: RunContext[_Deps], places: list[str]) -> dict[str, Any]:
+        """Where to look: QUARTIER, VILLE, PAYS, ETRANGER or PEU_IMPORTE."""
+        return await ctx.deps.actions.set_looking(places)
+
+    @agent.tool
+    async def withdraw(ctx: RunContext[_Deps], member_words: str) -> dict[str, Any]:
+        """Delete his profile, as he plainly asked; member_words = his exact words."""
+        return await ctx.deps.actions.withdraw(member_words)
+
+    @agent.tool
+    async def send_sticker(ctx: RunContext[_Deps], sticker_id: str) -> dict[str, Any]:
+        """Send one of the stickers listed, after your reply."""
+        return await ctx.deps.actions.send_sticker(sticker_id)
+
+
+def _situation(situation: DatingSituation) -> str:
+    who = situation.member or "le membre"
+    lines = "\n".join(
+        f"{who if line.speaker == 'member' else 'idia'} : {line.text}"
+        for line in situation.thread
     )
-
-
-def _age(raw: object) -> int | None:
-    if isinstance(raw, int) and not isinstance(raw, bool) and 18 <= raw <= 99:
-        return raw
-    return None
+    answers = "\n".join(f"- {answer}" for answer in situation.answers) or "(aucune)"
+    return (
+        f"Profil de {who} : {situation.profile}\n"
+        f"Personne proposée, qui attend sa réponse : {situation.proposed or 'personne'}\n"
+        f"Ses dernières réponses :\n{answers}\n"
+        f"Dernière personne refusée : {situation.last_refused or 'aucune'}\n"
+        f"Où il en est : {situation.standing or 'rien en cours'}\n"
+        f"Qui reste à lui proposer : {situation.left}\n"
+        f"Langue de la session : {situation.language}\n\n"
+        f"Derniers échanges :\n{lines or '(aucun)'}\n\n"
+        f"Nouveau message de {who} :\n{situation.message}"
+    )

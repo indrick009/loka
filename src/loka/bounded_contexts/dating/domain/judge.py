@@ -9,7 +9,7 @@ from typing import Protocol
 from loka.bounded_contexts.dating.domain.profile import Profile
 
 # How many of the best-ranked candidates the model reads.
-SHORTLIST = 8
+SHORTLIST = 12
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,5 +20,8 @@ class Verdict:
 
 
 class MatchJudge(Protocol):
-    async def rank(self, member: Profile, candidates: list[Profile]) -> list[Verdict] | None:
-        """Best first; ``None`` when the model could not answer."""
+    async def rank(
+        self, member: Profile, candidates: list[Profile], history: tuple[str, ...] = ()
+    ) -> list[Verdict] | None:
+        """Best first; ``None`` when the model could not answer. ``history``: the
+        member's latest yeses and noes with their reasons, what they teach."""

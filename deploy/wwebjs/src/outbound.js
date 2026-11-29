@@ -41,6 +41,10 @@ async function outboundContent(body, { MessageMedia, Location }) {
     const media = /^https?:\/\//i.test(image)
       ? await MessageMedia.fromUrl(image, { unsafeMime: true })
       : new MessageMedia('image/jpeg', image);
+    // The admin's stickers (MinIO « stickers/ ») go as stickers, never as photos.
+    if (/\/stickers\//.test(image)) {
+      return { content: media, options: { sendMediaAsSticker: true } };
+    }
     return { content: media, options: caption ? { caption: String(caption) } : {} };
   }
   if (typeof text === 'string' && text.trim()) {

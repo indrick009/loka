@@ -768,7 +768,14 @@ class DatingTurns:
         shortlist = [profile for profile, _ in ranked[:SHORTLIST]]
         if self._judge is None or len(shortlist) < 2:
             return ranked[0][0], ranked[0][1], ""
-        verdicts = await self._judge.rank(member, shortlist)
+        history = tuple(
+            f"{other.first_name}, {other.age} ans, {other.city} — "
+            f"{'oui' if liked else 'non'}" + (f" ({reason})" if reason else "")
+            for other, liked, reason in await self._store.recent_answers(
+                member.profile_id, limit=10
+            )
+        )
+        verdicts = await self._judge.rank(member, shortlist, history)
         if not verdicts:
             return ranked[0][0], ranked[0][1], ""
         weighed = sorted(

@@ -53,7 +53,7 @@ from loka.bounded_contexts.conversation.infrastructure.persistence.repositories 
 )
 from loka.bounded_contexts.dating.conversation.turns import DatingTurns
 from loka.bounded_contexts.dating.domain.talk_reader import TalkLine
-from loka.bounded_contexts.dating.infrastructure.dating_agent import OpenRouterDatingAgent
+from loka.bounded_contexts.dating.infrastructure.dating_agent import PydanticDatingAgent
 from loka.bounded_contexts.dating.infrastructure.face_reader import face_reader
 from loka.bounded_contexts.dating.infrastructure.match_judge import OpenRouterMatchJudge
 from loka.bounded_contexts.dating.infrastructure.photo_judge import OpenRouterPhotoJudge
@@ -338,14 +338,14 @@ def talk_agent(
 
 def dating_agent(
     settings: Settings, record: RecordUsage | None = None
-) -> OpenRouterDatingAgent | None:
+) -> PydanticDatingAgent | None:
     """The model that conducts each member's dating thread, when
     ``DATING__AGENT`` is ``test`` or ``on`` (decision of 27 Nov 2026)."""
     if os.environ.get("DATING__AGENT", "off").strip() not in ("test", "on"):
         return None
     if not settings.ai.pipeline_enabled or not settings.ai.api_key.get_secret_value():
         return None
-    return OpenRouterDatingAgent(settings.ai, record)
+    return PydanticDatingAgent(settings.ai, record)
 
 
 def _agent_phones(switch: str) -> frozenset[str] | None:

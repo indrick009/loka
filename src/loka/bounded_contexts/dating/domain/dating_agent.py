@@ -1,31 +1,23 @@
-"""The model conducts a member's dating thread; the code keeps its rules.
+"""The model conducts a member's dating thread with tools; the code keeps its rules.
 
 Decision of 27 Nov 2026 (« es que c'est piloté par l'IA ? … l'IA n'aurait pas de
-problème à comprendre un non »): every message of a member — outside a talk
-and outside a payment — is read by the model with the whole situation: the
-person proposed, the member's answers and their reasons, who waits on whom, who
-is left to propose. The model chooses one move and writes its own words. The
-code carries the move out: it alone records an answer, picks who is proposed
-(the matching), keeps contacts hidden and charges.
+problème à comprendre un non »), rebuilt on 29 Nov as a tool loop: the model
+reads the situation, acts through tools (record a yes or a no, a reason, a wish,
+show the next person…), sees what each one did, and only then writes its reply.
+A move it chose but could not see the result of made its words contradict what
+the code then did (bench of 27 Nov 2026).
+
+The code alone carries out each action and keeps the rules no model can bend:
+a yes is taken only on the member's own words, nobody is proposed outside the
+matching's hard filters, no contact passes before a paid match.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Any, Protocol
 
 from loka.bounded_contexts.dating.domain.talk_reader import TalkLine
-
-# ANSWER_PROPOSAL: a yes or a no to the person proposed (with the reason when
-# said). REASON: why the member turned down the last person refused. NEXT: show
-# someone. SHOW_PHOTO: the photo of the person proposed again. SET_LOOKING:
-# where to look (QUARTIER, VILLE, PAYS, ETRANGER, PEU_IMPORTE). ADD_WISHES: what
-# the member wants in the other, in their words. ANSWER: idia answers, nothing
-# else changes. WITHDRAW: the member asked, plainly, to delete the profile.
-MOVES = (
-    "ANSWER_PROPOSAL", "REASON", "NEXT", "SHOW_PHOTO", "SET_LOOKING", "ADD_WISHES",
-    "ANSWER", "WITHDRAW",
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,20 +38,34 @@ class DatingSituation:
     # The member's last answer when it was a no, with its reason or « pas encore
     # donnée »: a short reason that follows is that no's.
     last_refused: str | None = None
+    language: str = "fr"
 
 
-@dataclass(frozen=True, slots=True)
-class DatingMove:
-    move: str
-    reply: str | None = None
-    liked: bool | None = None
-    reason: str | None = None
-    looking: list[str] = field(default_factory=list)
-    wishes: str | None = None
-    age_min: int | None = None
-    age_max: int | None = None
+class DatingActions(Protocol):
+    """What the model may do in one turn; each answers what it did."""
+
+    async def answer_proposal(
+        self, liked: bool, member_words: str, reason: str | None
+    ) -> dict[str, Any]: ...
+
+    async def give_reason(self, reason: str) -> dict[str, Any]: ...
+
+    async def next_person(self) -> dict[str, Any]: ...
+
+    async def show_photo(self) -> dict[str, Any]: ...
+
+    async def add_wishes(
+        self, wishes: str | None, age_min: int | None, age_max: int | None
+    ) -> dict[str, Any]: ...
+
+    async def set_looking(self, places: list[str]) -> dict[str, Any]: ...
+
+    async def withdraw(self, member_words: str) -> dict[str, Any]: ...
+
+    async def send_sticker(self, sticker_id: str) -> dict[str, Any]: ...
 
 
 class DatingAgent(Protocol):
-    async def move(self, situation: DatingSituation) -> DatingMove | None:
-        """``None`` when the model could not be asked: the thread falls back."""
+    async def conduct(self, situation: DatingSituation, actions: DatingActions) -> str | None:
+        """The reply idia sends before what the actions add; ``None`` when the
+        model could not be asked: the thread falls back to the rules."""

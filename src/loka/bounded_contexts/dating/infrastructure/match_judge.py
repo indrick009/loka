@@ -30,6 +30,11 @@ _PROMPT = (
     "religion, les enfants, la ville et le mode de vie comptent beaucoup. Un red flag "
     "de l'un que l'autre présente (cigarette, alcool, mensonge, enfants…) fait chuter "
     "la note. Les préférences physiques dites (taille, poids) comptent aussi. "
+    "Ses réponses passées (oui, non et leurs raisons) disent ce qui lui plaît "
+    "vraiment : un non « physique » à plusieurs personnes au même profil écarte ce "
+    "profil. Les critères absolus de l'un ou de l'autre ne se négocient pas. Le teint "
+    "et l'allure lus sur la photo ne servent qu'à respecter un critère dit ; reason "
+    "ne les mentionne jamais, ni l'âge apparent. "
     "Réponds en JSON : {\"ranking\": [{\"id\": int, \"score\": 0-100, \"reason\": "
     "une phrase courte}]} avec tous les candidats, le meilleur d'abord."
 )
@@ -40,6 +45,23 @@ def _card(profile: Profile) -> str:
         f"{profile.first_name}, {profile.age} ans, {profile.sex.lower()}, "
         f"{profile.profession}, {profile.city} ({profile.country}). "
         f"Description : {profile.description}"
+        + (f" Traits : {_traits(profile)}." if _traits(profile) else "")
+        + (f" Critères : {_wishes(profile)}." if profile.wishes else "")
+    )
+
+
+def _traits(profile: Profile) -> str:
+    return ", ".join(
+        f"{k} {v}" for k, v in profile.traits.items() if not k.startswith("_") and v
+    )
+
+
+def _wishes(profile: Profile) -> str:
+    return "; ".join(
+        f"{w.key} {'veut' if w.wants else 'évite'} "
+        f"{' / '.join(w.values) or f'{w.low or chr(32)}-{w.high or chr(32)}'}"
+        + (" (absolu)" if w.strength == "must" else "")
+        for w in profile.wishes
     )
 
 
@@ -50,9 +72,15 @@ class OpenRouterMatchJudge:
         self._record = record
         self._settings = settings
 
-    async def rank(self, member: Profile, candidates: list[Profile]) -> list[Verdict] | None:
+    async def rank(
+        self, member: Profile, candidates: list[Profile], history: tuple[str, ...] = ()
+    ) -> list[Verdict] | None:
         listing = "\n".join(f"{n}. {_card(p)}" for n, p in enumerate(candidates, 1))
-        text = f"La personne : {_card(member)}\n\nLes candidats :\n{listing}"
+        past = "\n".join(f"- {line}" for line in history) or "(aucune)"
+        text = (
+            f"La personne : {_card(member)}\nSes réponses passées :\n{past}"
+            f"\n\nLes candidats :\n{listing}"
+        )
         for model in dict.fromkeys((self._settings.default_model, self._settings.fallback_model)):
             payload = await self._ask(model, text)
             verdicts = _verdicts(payload, candidates) if payload is not None else None
