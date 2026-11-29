@@ -135,3 +135,22 @@ Ouvert : on ajoute ici toute nouvelle idée avant de commencer.
   - Il sert aussi à la **modération** : les termes à caractère sexuel envoyés à un autre membre sont repérés.
   - Il donne des cas de test : l'IA doit comprendre ces expressions, sinon le test échoue.
   - **À la fin, le JSON complet est remis au product owner**, qui le valide ou le corrige avant la prod.
+- **Parler comme la personne** (29 nov.) :
+  - L'IA suit le registre du membre : vouvoiement si la personne est formelle, tutoiement si elle tutoie.
+  - Le parler local seulement si la personne l'emploie elle-même ; le registre suit la conversation s'il change.
+  - L'âge ne sert que de point de départ.
+  - On retire le « qui tutoie » imposé dans les prompts.
+  - C'est aussi du marketing : des réponses qu'on a envie de mettre en statut.
+- **L'anglais** (29 nov.) :
+  - L'IA comprend et répond dans la langue du membre.
+  - Les textes fixes du code (carte de profil, paiement, relances) sont écrits par l'IA ou traduits.
+  - Les empreintes sont **multilingues**, pour qu'un anglophone et une francophone puissent être rapprochés.
+  - Quand les deux membres d'un match ne parlent pas la même langue, idia traduit leurs messages.
+  - Le pidgin, plus tard.
+- **Les stickers** (29 nov.) :
+  - L'admin (692617975) a envoyé 23 stickers, chacun avec son étiquette.
+  - Ils sont rangés dans MinIO sous `stickers/admin/<id>.webp` ; le catalogue en anglais est dans `docs/stickers.json`.
+  - L'IA choisit le sticker selon le moment (un match, un oui, un refus, une blague), seulement avec un membre qui écrit sur un ton familier, et jamais à la place d'une réponse.
+  - Il faut que la passerelle sache envoyer un sticker : c'est un petit ajout.
+  - L'admin pourra en ajouter d'autres de la même façon : un sticker, puis son étiquette.
+  - Avant de rallumer : retirer de la file les 46 messages de l'admin (stickers et étiquettes), sinon idia répondra à chacun.

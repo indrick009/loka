@@ -1,0 +1,38 @@
+{
+  "metadata": {
+    "name": "idia sticker library",
+    "source": "Sent by the admin (692617975) on 2026-11-27, 13:11-13:33 Douala: each sticker followed by its label",
+    "storage": "MinIO bucket kora-media, prefix stickers/admin/<id>.webp (originals kept under chat/)",
+    "status": "Draft: catalogued, not used by any code yet. To be reviewed by the product owner.",
+    "rules": [
+      "Send a sticker only to a member who writes casually; never to a formal one.",
+      "At most one sticker per exchange, never two in a row, and never instead of an answer the member is waiting for.",
+      "Never with a payment, a contact or a safety message."
+    ]
+  },
+  "stickers": [
+    {"id": "sad", "label_original": "C'est triste", "meaning": "That's sad", "use_when": "Sympathy for a small disappointment"},
+    {"id": "knew-youd-love-it", "label_original": "Je savais que tu allais aimer", "meaning": "I knew you'd love it", "use_when": "The member likes the person proposed, or says yes"},
+    {"id": "isnt-it", "label_original": "N'es pas", "meaning": "Isn't it? (Cameroonian « n'est-ce pas »)", "use_when": "Playful agreement or confirmation"},
+    {"id": "move-over", "label_original": "Pousse toi", "meaning": "Move over", "use_when": "Playful teasing between friends"},
+    {"id": "youre-bothering-me", "label_original": "Tu dérange", "meaning": "You're bothering me (joking)", "use_when": "Playful teasing; only with a member already joking"},
+    {"id": "speechless", "label_original": "Rien a dire", "meaning": "Nothing to say", "use_when": "Speechless, impressed by something the member said or shared"},
+    {"id": "hahaha", "label_original": "Hahaha", "meaning": "Laughing", "use_when": "The member makes a joke"},
+    {"id": "off-to-sleep", "label_original": "Je pars moi dormir", "meaning": "I'm off to sleep", "use_when": "Late at night, the member says good night"},
+    {"id": "cry-together", "label_original": "Pleurons la douleur ensemble", "meaning": "Let's cry the pain together", "use_when": "Comfort after a refusal or a heartbreak, light tone"},
+    {"id": "impressive", "label_original": "Impressionnant", "meaning": "Impressive", "use_when": "Compliment on a profile, a photo or an achievement"},
+    {"id": "practicing", "label_original": "Je m'entraîne", "meaning": "I'm practicing", "use_when": "Self-mocking humour"},
+    {"id": "overwhelmed", "label_original": "Dépassé", "meaning": "Overwhelmed, beyond me", "use_when": "Amused surprise at something unexpected"},
+    {"id": "me", "label_original": "Moi?", "meaning": "Me?", "use_when": "Feigned innocence when teased or complimented"},
+    {"id": "well-well", "label_original": "Mais didonc", "meaning": "Well, well! / My my!", "use_when": "Amused surprise"},
+    {"id": "got-this", "label_original": "Je gère", "meaning": "I've got this", "use_when": "idia is handling the member's request"},
+    {"id": "lord", "label_original": "Seigneur ! !!!", "meaning": "Lord!!!", "use_when": "Big surprise or exaggerated shock"},
+    {"id": "keeping-quiet", "label_original": "Je me tais", "meaning": "I'll keep quiet", "use_when": "Discretion, playful « my lips are sealed »"},
+    {"id": "sad-2", "label_original": "Triste", "meaning": "Sad", "use_when": "Sympathy, second variant"},
+    {"id": "well-played", "label_original": "Bien joué", "meaning": "Well played", "use_when": "A match, both said yes"},
+    {"id": "get-out-of-here", "label_original": "Vas laba", "meaning": "Get out of here! (Cameroonian « va là-bas »)", "use_when": "Playful disbelief"},
+    {"id": "good-job", "label_original": "Good jobs", "meaning": "Good job", "use_when": "Congratulations, an English-speaking member or a profile completed"},
+    {"id": "dont-tempt-me", "label_original": "Ne me tente pas", "meaning": "Don't tempt me", "use_when": "Playful reply to a tempting offer or a flirt"},
+    {"id": "i-got-you", "label_original": "I got you", "meaning": "I got you", "use_when": "Reassurance: idia will take care of it"}
+  ]
+}
