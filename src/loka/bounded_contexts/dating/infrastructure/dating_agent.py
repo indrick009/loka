@@ -7,8 +7,9 @@ cache serves it again; the situation comes after. Any failure answers ``None``.
 
 from __future__ import annotations
 
+import asyncio
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic_ai import Agent, RunContext
@@ -89,6 +90,10 @@ def _instructions() -> str:
 @dataclass(slots=True)
 class _Deps:
     actions: DatingActions
+    # The model may call several tools at once; they share one database session,
+    # which takes one statement at a time (« Session is already flushing », replay
+    # of 29 Nov 2026): run one after the other, in the order asked.
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 class PydanticDatingAgent:
@@ -137,22 +142,26 @@ def _register(agent: Agent[_Deps, str]) -> None:
             member_words: his exact words saying it, copied from his message.
             reason: why, in his words, if he says it.
         """
-        return await ctx.deps.actions.answer_proposal(liked, member_words, reason)
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.answer_proposal(liked, member_words, reason)
 
     @agent.tool
     async def give_reason(ctx: RunContext[_Deps], reason: str) -> dict[str, Any]:
         """Why he turned down the last person refused, in his words."""
-        return await ctx.deps.actions.give_reason(reason)
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.give_reason(reason)
 
     @agent.tool
     async def next_person(ctx: RunContext[_Deps]) -> dict[str, Any]:
         """Ask the matchmaker for the next person and show them."""
-        return await ctx.deps.actions.next_person()
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.next_person()
 
     @agent.tool
     async def show_photo(ctx: RunContext[_Deps]) -> dict[str, Any]:
         """Send the photo of the person proposed again."""
-        return await ctx.deps.actions.show_photo()
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.show_photo()
 
     @agent.tool
     async def add_wishes(
@@ -168,22 +177,26 @@ def _register(agent: Agent[_Deps, str]) -> None:
             age_min: the youngest age he accepts, if said.
             age_max: the oldest, if said; a single age is a minimum.
         """
-        return await ctx.deps.actions.add_wishes(wishes, age_min, age_max)
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.add_wishes(wishes, age_min, age_max)
 
     @agent.tool
     async def set_looking(ctx: RunContext[_Deps], places: list[str]) -> dict[str, Any]:
         """Where to look: QUARTIER, VILLE, PAYS, ETRANGER or PEU_IMPORTE."""
-        return await ctx.deps.actions.set_looking(places)
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.set_looking(places)
 
     @agent.tool
     async def withdraw(ctx: RunContext[_Deps], member_words: str) -> dict[str, Any]:
         """Delete his profile, as he plainly asked; member_words = his exact words."""
-        return await ctx.deps.actions.withdraw(member_words)
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.withdraw(member_words)
 
     @agent.tool
     async def send_sticker(ctx: RunContext[_Deps], sticker_id: str) -> dict[str, Any]:
         """Send one of the stickers listed, after your reply."""
-        return await ctx.deps.actions.send_sticker(sticker_id)
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.send_sticker(sticker_id)
 
 
 def _situation(situation: DatingSituation) -> str:
