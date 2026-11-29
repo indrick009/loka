@@ -1,0 +1,172 @@
+{
+  "metadata": {
+    "name": "Dictionnaire des expressions camerounaises",
+    "country": "Cameroon",
+    "language": ["fr", "camfranglais", "pidgin"],
+    "version": "1.0",
+    "last_updated": "2026-11-27",
+    "note": "Les niveaux de popularite sont indicatifs et ne constituent pas des mesures statistiques."
+  },
+  "categories": [
+    {
+      "id": "argent",
+      "name": "Argent et finances",
+      "expressions": [
+        {"term": "Argent de fete", "meaning": "Argent destine aux depenses des fetes", "context": "Fin d'annee, Noel, nouvel an"},
+        {"term": "Argent sale", "meaning": "Argent provenant d'activites illegales", "context": "Finance, humour"},
+        {"term": "Argent propre", "meaning": "Argent obtenu legalement", "context": "Finance"},
+        {"term": "Nkap", "meaning": "Argent", "context": "Conversation quotidienne"},
+        {"term": "Djaraba", "meaning": "Argent, sous", "context": "Argot"},
+        {"term": "Do", "meaning": "Argent", "context": "Camfranglais"},
+        {"term": "Fafio", "meaning": "Argent", "context": "Argot"},
+        {"term": "Mbourou", "meaning": "Argent", "context": "Argot"},
+        {"term": "Dos", "meaning": "Billets ou argent", "context": "Conversation"},
+        {"term": "Kolo", "meaning": "Mille francs CFA", "context": "Argot financier"},
+        {"term": "Fap cent", "meaning": "Cinq cents francs CFA", "context": "Argot financier"},
+        {"term": "Silan", "meaning": "Cent francs CFA", "context": "Argot financier"},
+        {"term": "SilanNgo", "meaning": "Cent cinquante francs CFA", "context": "Argot financier"},
+        {"term": "Ngo", "meaning": "Cinquante francs CFA", "context": "Argot financier"},
+        {"term": "Ngoma", "meaning": "Cinquante francs CFA", "context": "Argot financier"},
+        {"term": "Bam", "meaning": "Vingt-cinq francs CFA", "context": "Argot financier"},
+        {"term": "Mbam", "meaning": "Vingt-cinq francs CFA", "context": "Argot financier"},
+        {"term": "Dar", "meaning": "Cinq francs CFA", "context": "Argot financier"},
+        {"term": "Farot", "meaning": "Argent distribue ou aide financiere", "context": "Fetes, sorties"},
+        {"term": "Faroter", "meaning": "Distribuer de l'argent pour impressionner", "context": "Fetes, celebrations"},
+        {"term": "Fap-fap", "meaning": "Partager a parts egales", "context": "Finances"},
+        {"term": "Etre lourd", "meaning": "Avoir beaucoup d'argent", "context": "Argot"},
+        {"term": "Etre foire", "meaning": "Etre sans argent", "context": "Galere"},
+        {"term": "Avoir mal de poche", "meaning": "Ne plus avoir d'argent", "context": "Humour"},
+        {"term": "Ngueme", "meaning": "Manquer d'argent ou etre dans la galere", "context": "Argot"},
+        {"term": "Cobo", "meaning": "Rien, poche vide", "context": "Argot"},
+        {"term": "Tchoco", "meaning": "Pot-de-vin ou paiement informel", "context": "Transactions"},
+        {"term": "Gratter", "meaning": "Obtenir quelque chose gratuitement ou profiter", "context": "Social"},
+        {"term": "Njoh", "meaning": "Gratuit", "context": "Camfranglais"},
+        {"term": "Njoter", "meaning": "Profiter gratuitement", "context": "Social"},
+        {"term": "Lancer quelqu'un", "meaning": "Aider financierement quelqu'un", "context": "Solidarite"},
+        {"term": "Pointer la journee", "meaning": "Gagner de quoi vivre au quotidien", "context": "Travail"},
+        {"term": "Options", "meaning": "Moyens financiers ou materiels permettant de frimer", "context": "Social"},
+        {"term": "Jeton", "meaning": "Piece ou argent", "context": "Argot"}
+      ]
+    },
+    {
+      "id": "fetes",
+      "name": "Fetes et divertissement",
+      "expressions": [
+        {"term": "Janviose", "meaning": "Galere financiere apres les fetes de fin d'annee", "context": "Janvier"},
+        {"term": "Ndjoka", "meaning": "Fete ou celebration", "context": "Sorties"},
+        {"term": "Bouguie", "meaning": "Fete ou ambiance festive", "context": "Sorties"},
+        {"term": "Bringuer", "meaning": "Faire la fete", "context": "Divertissement"},
+        {"term": "Faroter", "meaning": "Distribuer des billets pendant une fete", "context": "Celebrations"},
+        {"term": "Faire le njoh", "meaning": "Profiter gratuitement", "context": "Sorties"},
+        {"term": "Vie du poulet", "meaning": "Profiter de la vie en mangeant, buvant et dormant", "context": "Humour, musique"},
+        {"term": "Débrancher la joie", "meaning": "Gacher l'ambiance ou le bonheur de quelqu'un", "context": "Humour"},
+        {"term": "Argent de fete", "meaning": "Budget destine aux celebrations", "context": "Fin d'annee"},
+        {"term": "Cadavres de la fete", "meaning": "Restes ou consequences d'une fete", "context": "Humour"}
+      ]
+    },
+    {
+      "id": "galere",
+      "name": "Galere et problemes",
+      "expressions": [
+        {"term": "Chat mort", "meaning": "Probleme ou situation difficile", "context": "Conversations, humour"},
+        {"term": "Etre dans le ndem", "meaning": "Etre dans les problemes", "context": "Vie quotidienne"},
+        {"term": "Etre ngueme", "meaning": "Etre sans argent", "context": "Finances"},
+        {"term": "Etre foire", "meaning": "Ne plus avoir d'argent", "context": "Finances"},
+        {"term": "Avoir mal de poche", "meaning": "Etre financierement a sec", "context": "Humour"},
+        {"term": "Ca a cuit", "meaning": "La situation est devenue compliquee", "context": "Problemes"},
+        {"term": "Le do est dur", "meaning": "La vie est difficile", "context": "Vie quotidienne"},
+        {"term": "Janviose", "meaning": "Galere financiere du mois de janvier", "context": "Finances"},
+        {"term": "Débrancher la joie", "meaning": "Gacher le plaisir d'une personne", "context": "Humour"},
+        {"term": "Noka", "meaning": "Situation qui a echoue ou affaire ratee", "context": "Argot"}
+      ]
+    },
+    {
+      "id": "relations",
+      "name": "Relations et amour",
+      "expressions": [
+        {"term": "Ma go", "meaning": "Ma copine", "context": "Amour"},
+        {"term": "Mon nga", "meaning": "Ma copine ou une fille", "context": "Amour"},
+        {"term": "Ndolo", "meaning": "Amour ou affection", "context": "Relations"},
+        {"term": "Tu me ndolo", "meaning": "Tu me plais ou je t'aime", "context": "Amour"},
+        {"term": "Goumin", "meaning": "Chagrin d'amour", "context": "Relations"},
+        {"term": "Soletiser", "meaning": "Avoir une relation sexuelle", "context": "Argot adulte"},
+        {"term": "Detacher le koki", "meaning": "Expression imagée a connotation sexuelle", "context": "Humour adulte"},
+        {"term": "Nkallang", "meaning": "Draguer en utilisant des mensonges", "context": "Seduction"},
+        {"term": "Boundja", "meaning": "Mettre une fille enceinte", "context": "Argot"},
+        {"term": "Gerer une go", "meaning": "Courtiser ou entretenir une relation avec une fille", "context": "Relations"}
+      ]
+    },
+    {
+      "id": "quotidien",
+      "name": "Conversation quotidienne",
+      "expressions": [
+        {"term": "Djo", "meaning": "Ami ou gars", "context": "Conversation"},
+        {"term": "Bro", "meaning": "Frere ou ami", "context": "Conversation"},
+        {"term": "Broder", "meaning": "Ami proche", "context": "Conversation"},
+        {"term": "Ma go", "meaning": "Ma copine", "context": "Conversation"},
+        {"term": "Ca dit quoi ?", "meaning": "Quoi de neuf ?", "context": "Salutation"},
+        {"term": "Tu wanda ?", "meaning": "Tu es surpris ?", "context": "Conversation"},
+        {"term": "Je wanda", "meaning": "Je suis surpris", "context": "Reaction"},
+        {"term": "Ékie !", "meaning": "Expression de surprise", "context": "Reaction"},
+        {"term": "Sabi", "meaning": "Savoir", "context": "Camfranglais"},
+        {"term": "Sabitu", "meaning": "Personne qui pretend tout savoir", "context": "Moquerie"},
+        {"term": "Tchop", "meaning": "Manger ou nourriture", "context": "Vie quotidienne"},
+        {"term": "Comot", "meaning": "Sortir ou partir", "context": "Conversation"},
+        {"term": "Taya", "meaning": "Etre fatigue", "context": "Conversation"},
+        {"term": "Quat", "meaning": "Quartier", "context": "Vie urbaine"},
+        {"term": "Njimtete", "meaning": "Personne importante ou influente", "context": "Social"},
+        {"term": "Ngangament", "meaning": "Avec elegance ou avec style", "context": "Mode"},
+        {"term": "Fait-quoi fait-quoi", "meaning": "Quoi qu'il arrive", "context": "Expression"},
+        {"term": "Knoweur", "meaning": "Personne qui connait bien un domaine", "context": "Conversation"}
+      ]
+    },
+    {
+      "id": "secrets",
+      "name": "Secrets, rumeurs et comportements",
+      "expressions": [
+        {"term": "Sousoualengue", "meaning": "Faire quelque chose en cachette", "context": "Social"},
+        {"term": "Taper les divers", "meaning": "Discuter ou raconter des histoires", "context": "Conversation"},
+        {"term": "Evozo", "meaning": "Bavardages ou discussions", "context": "Social"},
+        {"term": "Poucave", "meaning": "Denoncer ou trahir un secret", "context": "Social"},
+        {"term": "Nouwah", "meaning": "Cacher quelque chose", "context": "Conversation"},
+        {"term": "Nkallang", "meaning": "Draguer avec des mensonges", "context": "Relations"},
+        {"term": "Gratter", "meaning": "Profiter d'une situation", "context": "Social"},
+        {"term": "Sassaye", "meaning": "Partage desordonne ou chacun prend ce qu'il peut", "context": "Humour"},
+        {"term": "Noka", "meaning": "Affaire ratee", "context": "Conversation"}
+      ]
+    },
+    {
+      "id": "camfranglais",
+      "name": "Vocabulaire camfranglais",
+      "expressions": [
+        {"term": "Ask", "meaning": "Demander", "context": "Camfranglais"},
+        {"term": "Go", "meaning": "Aller", "context": "Camfranglais"},
+        {"term": "Came", "meaning": "Venir", "context": "Camfranglais"},
+        {"term": "Gi", "meaning": "Donner", "context": "Camfranglais"},
+        {"term": "Fala", "meaning": "Chercher ou provoquer", "context": "Argot"},
+        {"term": "Bucher", "meaning": "Etudier", "context": "Education"},
+        {"term": "Buching", "meaning": "Revision scolaire", "context": "Education"},
+        {"term": "Bougna", "meaning": "Voiture", "context": "Vie urbaine"},
+        {"term": "Boto", "meaning": "Boite de nuit", "context": "Sorties"},
+        {"term": "Ndjotter", "meaning": "Profiter d'une personne ou d'une situation", "context": "Social"},
+        {"term": "Nkap", "meaning": "Argent", "context": "Finances"},
+        {"term": "Mbourou", "meaning": "Argent", "context": "Finances"},
+        {"term": "Ndem", "meaning": "Probleme ou malchance", "context": "Vie quotidienne"},
+        {"term": "Njoh", "meaning": "Gratuit", "context": "Social"},
+        {"term": "Briss", "meaning": "Argent ou evoluer selon le contexte", "context": "Argot"}
+      ]
+    }
+  ],
+  "trending_expressions": [
+    {"term": "Chat mort", "meaning": "Probleme ou situation difficile", "trend_status": "Documente dans des publications de 2026", "origin": "Expression popularisee dans le nouchi ivoirien puis reprise ailleurs"},
+    {"term": "Débrancher la joie", "meaning": "Gacher le bonheur de quelqu'un", "trend_status": "Expression recente documentee"},
+    {"term": "Sousoualengue", "meaning": "Faire quelque chose en cachette", "trend_status": "Expression recente documentee"},
+    {"term": "Soletiser", "meaning": "Avoir une relation sexuelle", "trend_status": "Expression recente documentee"},
+    {"term": "Detacher le koki", "meaning": "Expression imagée a connotation sexuelle", "trend_status": "Expression recente documentee"},
+    {"term": "Vie du poulet", "meaning": "Profiter de la vie", "trend_status": "Popularisee par la culture musicale et les reseaux sociaux"}
+  ],
+  "quality": {
+    "verification_required": true,
+    "warning": "Certaines definitions, orthographes et valeurs monetaires peuvent varier selon les regions et les generations. Les expressions doivent etre validees par des locuteurs locaux avant utilisation en production."
+  }
+}

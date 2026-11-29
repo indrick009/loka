@@ -127,3 +127,11 @@ Ouvert : on ajoute ici toute nouvelle idée avant de commencer.
   - Il servirait à donner le score des paires dans les deux sens, après la recherche dans l'index ; quand la confiance est basse, le gros modèle tranche.
   - Il passerait par OpenRouter.
   - Il sera prévu dans le code mais désactivé (`DATING__JEV=off`), et ne sera activé qu'après un test sur nos vrais oui et non.
+- **Le parler camerounais** (29 nov.) :
+  - Source : `docs/cameroon-expressions.json`, fourni par le product owner. Il est incomplet et imparfait, et sera corrigé à la fin.
+  - L'IA le reçoit comme **guide**, jamais comme une liste de mots-clés dans le code : c'est le contexte qui tranche (« les gos » = les filles, pas « aller »).
+  - Il est enrichi avec les expressions des vraies conversations (par exemple « bg », « un gar de 28 ans », « ?? »), chacune avec son sens dans le contexte.
+  - Les expressions apprises en prod sont ajoutées après validation.
+  - Il sert aussi à la **modération** : les termes à caractère sexuel envoyés à un autre membre sont repérés.
+  - Il donne des cas de test : l'IA doit comprendre ces expressions, sinon le test échoue.
+  - **À la fin, le JSON complet est remis au product owner**, qui le valide ou le corrige avant la prod.
