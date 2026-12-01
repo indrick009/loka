@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import (
     FlowName,
 )
@@ -140,12 +143,65 @@ _FLOW_ROLES: dict[FlowName, str] = {
 }
 
 
-def question_topic(next_key: str | None, flow: FlowName) -> str | None:
-    """The plain-words gloss of the next question, phrased for this flow."""
+# Questions asked in one sentence while several of a group are missing: one
+# message instead of three, so one model call instead of three (decision of
+# 1 Dec 2026), the way people say it: « 2 studios modernes », « 50 000, charges
+# comprises ». Each key with the fact that answers it.
+_GROUPS: tuple[tuple[str, ...], ...] = (
+    ("ask.property_type", "ask.standing", "ask.quantity"),
+    ("ask.rent", "ask.charges"),
+    ("ask.search_type", "ask.search_location"),
+    ("ask.search_budget", "ask.search_advance"),
+)
+_FACT_OF: dict[str, str] = {
+    "ask.property_type": "property_type",
+    "ask.standing": "standing",
+    "ask.quantity": "quantity",
+    "ask.rent": "rent",
+    "ask.charges": "charges",
+    "ask.search_type": "property_type",
+    "ask.search_location": "location",
+    "ask.search_budget": "rent",
+    "ask.search_advance": "advance_months",
+}
+
+
+def asked_together(next_key: str | None, known: Mapping[str, Any] | None) -> tuple[str, ...]:
+    """``next_key`` and the keys of its group still unanswered, in order."""
+    if not next_key:
+        return ()
+    group = next((g for g in _GROUPS if next_key in g), None)
+    if group is None or known is None:
+        return (next_key,)
+    start = group.index(next_key)
+    return (
+        next_key,
+        *(key for key in group[start + 1:] if known.get(_FACT_OF[key]) in (None, "", [])),
+    )
+
+
+def question_topic(
+    next_key: str | None, flow: FlowName, known: Mapping[str, Any] | None = None
+) -> str | None:
+    """The plain-words gloss of the next question, phrased for this flow; with
+    ``known``, the questions of its group still open too, to ask in one sentence."""
     if not next_key:
         return None
     overlay = _FLOW_TOPICS.get(flow, {})
-    return overlay.get(next_key) or QUESTION_TOPICS.get(next_key)
+    topics = [
+        topic
+        for key in asked_together(next_key, known)
+        if (topic := overlay.get(key) or QUESTION_TOPICS.get(key))
+    ]
+    if len(topics) > 1:
+        return "in ONE short sentence, all of: " + "; ".join(topics)
+    return topics[0] if topics else None
+
+
+def fields_for_question(key: str | None, known: Mapping[str, Any] | None = None) -> str | None:
+    """The entities an answer fills, for the whole group asked."""
+    found = [_FIELD_FOR_QUESTION[k] for k in asked_together(key, known) if k in _FIELD_FOR_QUESTION]
+    return ", ".join(found) or None
 
 
 # The schema entity a short answer to each question fills. Handing the model the

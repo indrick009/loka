@@ -77,7 +77,11 @@ def build_reply_prompt(
                 },
                 # None means "the message was not understood": ask for a rephrase
                 # rather than posing a question the platform never reached.
-                "ask_about": question_topic(next_key, flow),
+                "ask_about": question_topic(
+                    next_key,
+                    flow,
+                    {**known_facts, **(dict(accepted_facts) if accepted else {})},
+                ),
                 "recent_turns": _turns_as_json(history),
                 "recent_messages": exchanges_as_json(exchanges or []),
             },

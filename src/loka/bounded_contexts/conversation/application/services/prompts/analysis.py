@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -11,7 +12,7 @@ from loka.bounded_contexts.ai.domain.ai_provider import (
     Prompt,
 )
 from loka.bounded_contexts.conversation.application.plugs.registry import spec_for
-from loka.bounded_contexts.conversation.application.plugs.spec import DomainSpec
+from loka.bounded_contexts.conversation.application.plugs.spec import DomainSpec, FormField
 from loka.bounded_contexts.conversation.application.ports import Exchange, TurnSummary
 from loka.bounded_contexts.conversation.application.services.prompts.persona import (
     PRICE_REFERENCES_XAF,
@@ -33,18 +34,45 @@ from loka.bounded_contexts.conversation.domain.entities.conversation_session imp
     FlowStep,
 )
 from loka.bounded_contexts.housing.conversation.texts.question_topics import (
-    _FIELD_FOR_QUESTION,
     _FLOW_ROLES,
+    fields_for_question,
     question_topic,
 )
 
 DOUALA = timezone(timedelta(hours=1))
 
 
-def _plug_topic(spec: DomainSpec, flow: FlowName, key: str | None) -> str | None:
+def _asked(
+    spec: DomainSpec, flow: FlowName, key: str | None, known: Mapping[str, Any]
+) -> list[FormField]:
+    """The field asked, with the others of its group still missing (asked in
+    one sentence, see ``FormField.together``)."""
     name = spec.field_of(key)
     field = next((item for item in spec.form(flow) if item.name == name), None)
-    return field.topic if field else name
+    if field is None:
+        return []
+    if not field.together:
+        return [field]
+    missing = spec.missing(flow, known)
+    return [field, *(f for f in missing if f.together == field.together and f.name != name)]
+
+
+def _plug_topic(
+    spec: DomainSpec, flow: FlowName, key: str | None, known: Mapping[str, Any]
+) -> str | None:
+    asked = _asked(spec, flow, key, known)
+    if not asked:
+        return spec.field_of(key)
+    if len(asked) > 1:
+        return "all of: " + "; ".join(f.topic for f in asked)
+    return asked[0].topic
+
+
+def _plug_fields(
+    spec: DomainSpec, flow: FlowName, key: str | None, known: Mapping[str, Any]
+) -> str | None:
+    asked = _asked(spec, flow, key, known)
+    return ", ".join(f.name for f in asked) or spec.field_of(key)
 
 
 def build_analysis_prompt(
@@ -86,14 +114,14 @@ def build_analysis_prompt(
             "step": step.value,
             "awaiting_answer_to": pending_question,
             "awaiting_question": (
-                _plug_topic(spec, flow, pending_question)
+                _plug_topic(spec, flow, pending_question, known_facts)
                 if spec
-                else question_topic(pending_question, flow)
+                else question_topic(pending_question, flow, known_facts)
             ),
             "awaiting_field": (
-                spec.field_of(pending_question)
+                _plug_fields(spec, flow, pending_question, known_facts)
                 if spec
-                else _FIELD_FOR_QUESTION.get(pending_question or "")
+                else fields_for_question(pending_question, known_facts)
             ),
             "known_facts": public_known,
         },
