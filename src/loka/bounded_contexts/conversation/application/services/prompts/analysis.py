@@ -75,6 +75,25 @@ def _plug_fields(
     return ", ".join(f.name for f in asked) or spec.field_of(key)
 
 
+def _earlier_tasks(known_facts: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The tasks the member finished before, newest last: what a message that
+    names none of them may still continue.
+
+    The memory is a private key, so the reading model never saw it: Kerane, a
+    published dating member, asked « vous ne m'avez plus envoyé les photos »
+    and was read SUPPORT, then told idia had no photos (journal of 1 Dec 2026,
+    05:12 Douala)."""
+    memory = known_facts.get("_memory")
+    tasks = memory.get("tasks") if isinstance(memory, Mapping) else None
+    if not isinstance(tasks, list):
+        return []
+    return [
+        {"task": item.get("task"), "ended_at": item.get("ended_at_step"), "on": item.get("at")}
+        for item in tasks[-3:]
+        if isinstance(item, Mapping) and item.get("task")
+    ]
+
+
 def build_analysis_prompt(
     *,
     text: str | None,
@@ -152,6 +171,9 @@ def build_analysis_prompt(
             name: {"min": low, "max": high}
             for name, (low, high) in PRICE_REFERENCES_XAF.items()
         }
+    earlier = _earlier_tasks(known_facts)
+    if earlier:
+        payload["earlier_tasks"] = earlier
     turns = _turns_as_json(history)
     if turns:
         payload["recent_turns"] = turns
