@@ -22,9 +22,13 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
+from loka.bounded_contexts.ai.infrastructure.agent.models import cached
 from loka.bounded_contexts.conversation.application.plugs.spec import DomainSpec
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import FlowName
 from loka.shared.domain.knowledge.how_idia_works import GUIDE_TEXT
+from loka.shared.infrastructure.logging import get_logger
+
+_log = get_logger(__name__)
 
 DOUALA = timezone(timedelta(hours=1))
 # A turn that needs more model requests than this is looping: it fails, and
@@ -116,6 +120,7 @@ class FormAgent:
     def __init__(self, model: Model | str, *, retries: int = 2) -> None:
         self._agent: Agent[FormDeps, FormReply] = Agent(
             model,
+            model_settings=cached("form"),
             deps_type=FormDeps,
             output_type=FormReply,
             instructions=_INSTRUCTIONS,
@@ -147,6 +152,12 @@ class FormAgent:
             text, deps=deps, message_history=history, usage_limits=TURN_LIMITS
         )
         usage = result.usage
+        _log.info(
+            "agent_usage",
+            agent="form",
+            input_tokens=usage.input_tokens or 0,
+            cached_tokens=usage.cache_read_tokens or 0,
+        )
         return FormTurn(
             act=result.output.act,
             reply=result.output.reply.strip(),

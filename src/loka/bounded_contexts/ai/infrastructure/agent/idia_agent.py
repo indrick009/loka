@@ -25,6 +25,7 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
+from loka.bounded_contexts.ai.infrastructure.agent.models import cached
 from loka.bounded_contexts.ai.infrastructure.agent.tenant_search import (
     SEARCH_FIELDS,
     amounts_in,
@@ -36,6 +37,9 @@ from loka.bounded_contexts.housing.conversation.facts import FactExtractor
 from loka.shared.domain.knowledge.how_idia_works import GUIDE_TEXT
 from loka.shared.domain.knowledge.where import place_from
 from loka.shared.domain.pricing import LODGING_FEE, restaurant_offer
+from loka.shared.infrastructure.logging import get_logger
+
+_log = get_logger(__name__)
 
 DOUALA = timezone(timedelta(hours=1))
 TURN_LIMITS = UsageLimits(request_limit=6)
@@ -207,6 +211,7 @@ class IdiaAgentModel:
     def __init__(self, model: Model | str, *, retries: int = 2) -> None:
         self._agent: Agent[IdiaDeps, IdiaReply] = Agent(
             model,
+            model_settings=cached("idia"),
             deps_type=IdiaDeps,
             output_type=IdiaReply,
             instructions=_INSTRUCTIONS + "\n" + GUIDE_TEXT,
@@ -224,6 +229,12 @@ class IdiaAgentModel:
             text, deps=deps, message_history=history, usage_limits=TURN_LIMITS
         )
         usage = result.usage
+        _log.info(
+            "agent_usage",
+            agent="idia",
+            input_tokens=usage.input_tokens or 0,
+            cached_tokens=usage.cache_read_tokens or 0,
+        )
         return IdiaTurn(
             act=result.output.act,
             reply=result.output.reply.strip(),

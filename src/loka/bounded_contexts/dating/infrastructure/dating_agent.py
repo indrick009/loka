@@ -15,7 +15,7 @@ from typing import Any
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.usage import UsageLimits
 
-from loka.bounded_contexts.ai.infrastructure.agent.models import openrouter_model
+from loka.bounded_contexts.ai.infrastructure.agent.models import cached, openrouter_model
 from loka.bounded_contexts.dating.domain.dating_agent import DatingActions, DatingSituation
 from loka.bounded_contexts.dating.domain.profile import LOOKING
 from loka.shared.domain.knowledge.how_idia_works import GUIDE
@@ -106,6 +106,7 @@ class PydanticDatingAgent:
         self._record = record
         self._agent: Agent[_Deps, str] = Agent(
             openrouter_model(settings),
+            model_settings=cached("dating"),
             deps_type=_Deps,
             output_type=str,
             instructions=_instructions(),

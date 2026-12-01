@@ -33,6 +33,7 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
+from loka.bounded_contexts.ai.infrastructure.agent.models import cached
 from loka.bounded_contexts.conversation.application.ports import (
     ConversationPropertyHit,
     PropertySearchGateway,
@@ -49,6 +50,9 @@ from loka.bounded_contexts.housing.conversation.texts.conversation_copy import (
 )
 from loka.shared.domain.knowledge import market
 from loka.shared.domain.pricing import LODGING_FEE
+from loka.shared.infrastructure.logging import get_logger
+
+_log = get_logger(__name__)
 
 # What the tenant is asked, glossed for the model — the four questions of
 # Housing §6 and nothing else.
@@ -197,6 +201,7 @@ class TenantSearchAgent:
     def __init__(self, model: Model | str, *, retries: int = 2) -> None:
         self._agent: Agent[TenantSearchDeps, AgentReply] = Agent(
             model,
+            model_settings=cached("tenant-search"),
             deps_type=TenantSearchDeps,
             output_type=AgentReply,
             instructions=_INSTRUCTIONS,
@@ -241,6 +246,12 @@ class TenantSearchAgent:
         elif deps.searched and not deps.submitted and not message:
             message = no_results_text(language)
         usage = result.usage
+        _log.info(
+            "agent_usage",
+            agent="tenant-search",
+            input_tokens=usage.input_tokens or 0,
+            cached_tokens=usage.cache_read_tokens or 0,
+        )
         return AgentTurn(
             act=output.act,
             reply=message,
