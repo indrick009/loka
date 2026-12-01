@@ -170,6 +170,9 @@ class LlmUsage:
     latency_ms: int
     estimated_cost_usd: float
     model: str
+    # Input tokens the provider served from its prompt cache (the fixed
+    # instructions, read again at a fraction of the price): 0 when unknown.
+    cached_tokens: int = 0
 
 
 @dataclass(frozen=True, slots=True)

@@ -187,7 +187,7 @@ class SqlAlchemyAiUsageLedger:
             output_tokens=entry.output_tokens,
             latency_ms=entry.latency_ms,
             cost_usd=entry.cost_usd,
-            was_cached=False,
+            was_cached=entry.cached_tokens > 0,
             correlation_id=entry.correlation_id,
         )
         self._session.add(row)

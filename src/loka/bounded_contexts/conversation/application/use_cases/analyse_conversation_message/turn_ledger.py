@@ -39,6 +39,7 @@ class CallUsage:
     output_tokens: int
     latency_ms: int
     cost_usd: Decimal
+    cached_tokens: int = 0
 
     @classmethod
     def of(cls, call: LlmUsage | None, reply: LlmUsage | None, *, model: str) -> CallUsage:
@@ -53,6 +54,7 @@ class CallUsage:
             cost_usd=sum(
                 (Decimal(str(usage.estimated_cost_usd)) for usage in parts), Decimal("0")
             ),
+            cached_tokens=sum(usage.cached_tokens for usage in parts),
         )
 
     def observe(self) -> None:
@@ -112,6 +114,7 @@ class TurnLedger:
                 output_tokens=call.output_tokens if call is not None else 0,
                 latency_ms=cost.latency_ms,
                 cost_usd=cost.cost_usd,
+                cached_tokens=call.cached_tokens if call is not None else 0,
                 user_id=session.user_id,
                 conversation_id=session.id,
                 correlation_id=None,

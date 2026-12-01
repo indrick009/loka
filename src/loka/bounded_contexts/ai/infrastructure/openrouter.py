@@ -218,6 +218,8 @@ class OpenRouterIntentModel:
     def _usage(self, model: str, usage: dict[str, Any], latency_ms: int) -> LlmUsage:
         input_tokens = int(usage.get("prompt_tokens") or 0)
         output_tokens = int(usage.get("completion_tokens") or 0)
+        details = usage.get("prompt_tokens_details")
+        cached = int(details.get("cached_tokens") or 0) if isinstance(details, dict) else 0
         pricing = self._settings.pricing_for(model)
         if pricing is None:
             # In production composition refuses to enable the pipeline without
@@ -234,6 +236,7 @@ class OpenRouterIntentModel:
             latency_ms=latency_ms,
             estimated_cost_usd=cost,
             model=model,
+            cached_tokens=cached,
         )
 
     def _body(self, prompt: Prompt, model: str, *, json_mode: bool = True) -> dict[str, Any]:
