@@ -129,6 +129,9 @@ def ask_field(
         asked = _TOGETHER.get(lang, _TOGETHER["fr"]).format(
             items=_listed([item.named(lang) for item in group], lang)
         )
+        if lead:
+            # « Pour créer ton profil, dis-moi … »: the lead opens the sentence.
+            asked = asked[:1].lower() + asked[1:]
         text = "\n".join(part for part in (prefix, f"{lead} {asked}".strip(), *notices) if part)
         # Exact: a rewrite asked for one field of the four.
         return replace(say(text, question=key, step=step, voiced=False), asks=None)
