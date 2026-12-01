@@ -48,6 +48,7 @@ from loka.interfaces.worker.conversation_analysis_consumer import (
     ConversationLockFactory,
     redis_lock_factory,
 )
+from loka.interfaces.worker.late_apology import apology, last_written, waited
 from loka.interfaces.worker.stuck_guard import (
     ESCALATE,
     REPEATED,
@@ -298,6 +299,27 @@ class WhatsAppOutboundConsumer(ConsumerBase):
             elif stuck is not None:
                 await self._hold(body, metadata, session_id, recipient, text, stuck)
                 return
+            delay = waited(
+                await last_written(self._database, session_id), datetime.now(UTC)
+            )
+            if delay is not None and not metadata.get("media_burst_of"):
+                # Answered long after it was written (a maintenance, an outage):
+                # the member is greeted with an apology in their own tone first.
+                thread = await self._guard.thread(session_id)
+                said = next(
+                    (line.text for line in reversed(thread) if line.speaker == "user"), None
+                )
+                sorry = await apology(
+                    self._settings.ai,
+                    self._redis,
+                    session_id=session_id,
+                    member_said=answering or said,
+                    reply=text,
+                    language=_optional_str(metadata, "language") or "fr",
+                    delay=delay,
+                )
+                if sorry:
+                    text = f"{sorry}\n\n{text}"
         # A photo, when the message names one, is sent with the sentence as its
         # caption: the tenant reads what was found and sees it in one message.
         image_url = await self._image_url(_optional_str(metadata, "media_object_key"))
