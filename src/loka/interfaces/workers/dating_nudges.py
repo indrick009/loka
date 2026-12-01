@@ -60,6 +60,8 @@ class _Nudge:
     text: str
     media: str | None = None
     steer: Steer | None = None
+    # Said by the model in the member's register: everything but a card.
+    voiced: bool = False
 
 
 async def _still_waiting(
@@ -103,7 +105,7 @@ async def _silent_side(
         asked.add(sid)
         if await desk.shown(silent.user_id, PROPOSED_KEY) == str(waiting.profile_id):
             # Already in front of him, waiting for his yes or no: a reminder only.
-            nudges.append(_Nudge(key, silent, texts.still_awaits(waiting)))
+            nudges.append(_Nudge(key, silent, texts.still_awaits(waiting), voiced=True))
             continue
         text = f"{texts.someone_waits()}\n{texts.proposal(waiting, 'fr')}"
         nudges.append(_Nudge(key, silent, text, waiting.photo_key or None, proposing(waiting)))
@@ -143,7 +145,7 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
             # (decision of 26 Nov 2026).
             other = await _next_for(store, waiting, now)
             if other is None:
-                nudges.append(_Nudge(key, waiting, texts.still_waiting_yes(names)))
+                nudges.append(_Nudge(key, waiting, texts.still_waiting_yes(names), voiced=True))
                 continue
             text = f"{texts.still_waiting_next(names)}\n\n{texts.proposal(other, 'fr')}"
             nudges.append(
@@ -165,7 +167,7 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
             text = texts.still_waiting_talk(
                 them, confirmed=waiter.confirmed, wanted=member.profile_id in wanted
             )
-            nudges.append(_Nudge(key, member, text))
+            nudges.append(_Nudge(key, member, text, voiced=True))
         told: set[str] = set()
         matched_after = now - timedelta(days=MATCH_QUIET_DAYS)
         for nudge in nudges:
@@ -184,6 +186,7 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
                 now=now,
                 steer=nudge.steer,
                 media_object_key=nudge.media,
+                voiced=nudge.voiced,
             ):
                 told.add(uid)
                 await redis.set(nudge.key, "1", ex=_KEEP_SECONDS)

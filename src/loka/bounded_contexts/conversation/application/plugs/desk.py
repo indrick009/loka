@@ -8,6 +8,7 @@ from typing import Any
 
 from loka.bounded_contexts.auth.domain.value_objects.phone_number import PhoneNumber
 from loka.bounded_contexts.conversation.application.plugs.turn import PlugTurn, Steer
+from loka.bounded_contexts.conversation.application.services.conversation_voice import WRITES_FIRST
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import (
     ConversationSession,
     FlowStep,
@@ -56,8 +57,13 @@ class ConversationDesk:
         steer: Steer | None = None,
         media_object_key: str | None = None,
         delay_seconds: float = 0,
+        voiced: bool = False,
     ) -> bool:
         """Write to another user, on the thread he last used. ``False`` when he has none.
+
+        ``voiced``: ``text`` says what to tell him; the model writes it in his
+        own register before it goes out. Off only for exact copy (a card, a
+        menu, an amount, a legal notice).
 
         With ``media_object_key`` the stored image goes out, ``text`` as its caption.
         ``delay_seconds`` holds it back, so a photo follows the list it illustrates.
@@ -90,6 +96,7 @@ class ConversationDesk:
                     media_object_key=media_object_key,
                     intent="NOTIFY",
                     language=session.language,
+                    answering=WRITES_FIRST if voiced and text else None,
                     # From the clock, not ``now``: the turn's moment is the
                     # inbound message's, already seconds old after the model.
                     not_before=(

@@ -105,12 +105,12 @@ class FoodTurns:
         return ask_field(turn, FOOD, field, prefix=prefix)
 
     async def _ask_text(self, turn: PlugTurn, desk: PlugDesk, text: str) -> TurnOutcome:
-        """The dishes question in words of its own, still awaiting the dishes."""
+        """The dishes question narrowed to what is missing, said in the user's voice."""
         key = FOOD.question_key("dishes")
         await desk.settle(
             turn, step=FlowStep.COLLECT_FIELD, question_key=key, context=stored(turn.known)
         )
-        return say(text, question=key, step=FlowStep.COLLECT_FIELD, voiced=False)
+        return say(text, question=key, step=FlowStep.COLLECT_FIELD)
 
     async def _done(
         self,

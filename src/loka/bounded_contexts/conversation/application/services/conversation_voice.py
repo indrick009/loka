@@ -25,6 +25,10 @@ from loka.bounded_contexts.conversation.application.services.prompts import (
     exchanges_as_json,
 )
 
+# Stands for the user's message when idia writes first (a reminder, a notice):
+# the code decided what to say, the model says it in the member's voice.
+WRITES_FIRST = "(nothing new from the user: idia writes first)"
+
 VOICE_SYSTEM_PROMPT = (
     f"{PERSONA} You receive the user's last message, the recent messages of the "
     "thread, and 'platform_message': what the platform has decided to tell the user, "
@@ -45,7 +49,10 @@ VOICE_SYSTEM_PROMPT = (
     "('je vais bien' to a plain 'hello'). The user's language wins over "
     "platform_message's. A photo, a document or a position the user sent is "
     "received: thank them for it, never say you cannot see it. "
-    f"{DIGRESSION_RULE} Plain text, no markdown, "
+    f"{DIGRESSION_RULE} When user_message is {WRITES_FIRST!r}, idia writes "
+    "on its own: say platform_message in the register of the user's own lines in "
+    "recent_messages, react to nothing, never repeat a line idia already sent. "
+    "Plain text, no markdown, "
     "at most four short sentences."
 )
 
