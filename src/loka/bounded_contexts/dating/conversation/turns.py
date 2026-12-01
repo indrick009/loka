@@ -40,6 +40,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
     TRAIT_KEY,
     UNLOCK_KEY,
 )
+from loka.bounded_contexts.dating.conversation.matchmaker import pick
 from loka.bounded_contexts.dating.conversation.ranking import ranked_for
 from loka.bounded_contexts.dating.conversation.spec import DATING, country_of
 from loka.bounded_contexts.dating.conversation.talk import DatingTalk, ThreadOf
@@ -52,8 +53,8 @@ from loka.bounded_contexts.dating.domain.attributes import (
 )
 from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent
 from loka.bounded_contexts.dating.domain.faces import FaceReader, same_person
-from loka.bounded_contexts.dating.domain.judge import SHORTLIST, MatchJudge
-from loka.bounded_contexts.dating.domain.matching import appeal, best_candidates
+from loka.bounded_contexts.dating.domain.judge import MatchJudge
+from loka.bounded_contexts.dating.domain.matching import best_candidates
 from loka.bounded_contexts.dating.domain.photo_check import PhotoCheck, PhotoReading
 from loka.bounded_contexts.dating.domain.profile import ADULT_AGE, LOOKING, Profile
 from loka.bounded_contexts.dating.domain.profile_reader import ProfileReader
@@ -771,35 +772,8 @@ class DatingTurns:
         ranked: list[tuple[Profile, float]],
         refusals: dict[uuid.UUID, tuple[int, int]],
     ) -> tuple[Profile, float, str]:
-        """The model's pick among the best few, read both ways; else the first.
-
-        The model's score is weighed by how often each profile was turned
-        down, as the first ranking is.
-        """
-        shortlist = [profile for profile, _ in ranked[:SHORTLIST]]
-        if self._judge is None or len(shortlist) < 2:
-            return ranked[0][0], ranked[0][1], ""
-        history = tuple(
-            f"{other.first_name}, {other.age} ans, {other.city} — "
-            f"{'oui' if liked else 'non'}" + (f" ({reason})" if reason else "")
-            for other, liked, reason in await self._store.recent_answers(
-                member.profile_id, limit=10
-            )
-        )
-        verdicts = await self._judge.rank(member, shortlist, history)
-        if not verdicts:
-            return ranked[0][0], ranked[0][1], ""
-        weighed = sorted(
-            (
-                (v.score * appeal(*refusals.get(v.profile_id, (0, 0))), v)
-                for v in verdicts
-            ),
-            key=lambda item: item[0],
-            reverse=True,
-        )
-        score, verdict = weighed[0]
-        best = next(p for p in shortlist if p.profile_id == verdict.profile_id)
-        return best, score, verdict.reason
+        """The model's pick among the best few (see ``matchmaker.pick``)."""
+        return await pick(self._store, self._judge, member, ranked, refusals)
 
     async def _answer(
         self, turn: PlugTurn, desk: PlugDesk, member: Profile, proposed: uuid.UUID
