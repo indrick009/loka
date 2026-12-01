@@ -42,8 +42,20 @@ PROFILE_FORM = (
             "fr": "Bienvenue sur idia Rencontres ! Quel est ton prénom ?",
             "en": "Welcome to idia Dating! What is your first name?",
         },
+        together="identity",
+        short={"fr": "ton prénom", "en": "your first name"},
+        lead={
+            "fr": "Bienvenue sur idia Rencontres ! Pour créer ton profil,",
+            "en": "Welcome to idia Dating! To create your profile,",
+        },
     ),
-    FormField("age", "the member's age", {"fr": "Quel âge as-tu ?", "en": "How old are you?"}),
+    FormField(
+        "age",
+        "the member's age",
+        {"fr": "Quel âge as-tu ?", "en": "How old are you?"},
+        together="identity",
+        short={"fr": "ton âge", "en": "your age"},
+    ),
     FormField(
         "sex",
         "the member's sex (homme or femme)",
@@ -51,6 +63,8 @@ PROFILE_FORM = (
             "fr": "Tu es un homme ou une femme ?",
             "en": "Are you a man or a woman?",
         },
+        together="identity",
+        short={"fr": "si tu es un homme ou une femme", "en": "whether you are a man or a woman"},
     ),
     FormField(
         "profession",
@@ -59,6 +73,8 @@ PROFILE_FORM = (
             "fr": "Que fais-tu dans la vie ?",
             "en": "What do you do for a living?",
         },
+        together="identity",
+        short={"fr": "ce que tu fais dans la vie", "en": "what you do for a living"},
     ),
     # No country question: the phone number gives it, and a city abroad
     # (« Lyon ») corrects it. See ``country_of``.
@@ -69,6 +85,8 @@ PROFILE_FORM = (
             "fr": "Dans quelle ville vis-tu ?",
             "en": "Which city do you live in?",
         },
+        together="identity",
+        short={"fr": "ta ville", "en": "your city"},
     ),
     FormField(
         "photo",
@@ -113,6 +131,12 @@ PROFILE_FORM = (
             "en": "How old should the person you are looking for be? For example "
             "« 25-35 », « over 26 », or « any age ».",
         },
+        together="search",
+        short={
+            "fr": "l'âge de la personne que tu cherches (par exemple « 25-35 ans » ou "
+            "« peu importe »)",
+            "en": "the age of the person you are looking for (e.g. « 25-35 » or « any »)",
+        },
     ),
     FormField(
         "looking",
@@ -124,6 +148,13 @@ PROFILE_FORM = (
             "pays, à l'extérieur du pays (tu peux en choisir plusieurs), ou peu importe ?",
             "en": "Where are you looking for love? Your neighbourhood, your city, your "
             "country, abroad (several are fine), or anywhere?",
+        },
+        together="search",
+        short={
+            "fr": "où tu cherches l'amour : ton quartier, ta ville, ton pays, l'étranger "
+            "ou peu importe",
+            "en": "where you look for love: your neighbourhood, city, country, abroad "
+            "or anywhere",
         },
     ),
 )

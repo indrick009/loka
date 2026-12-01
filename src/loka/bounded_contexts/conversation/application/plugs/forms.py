@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -107,8 +107,10 @@ def ask_field(
     *,
     prefix: str = "",
     step: FlowStep = FlowStep.COLLECT_FIELD,
+    missing: Sequence[FormField] | None = None,
 ) -> TurnOutcome:
-    """Ask for one form field: a goal, not a sentence.
+    """Ask for one form field: a goal, not a sentence — or, when others of its
+    group are missing too, all of them in one sentence (``FormField.together``).
 
     The model's reply takes the place of ``field.ask`` when it asks the same
     field (see ``TurnApplier``); the copy is only the fallback. The notice is
@@ -119,12 +121,41 @@ def ask_field(
     # From the turn, not the session: ``desk.settle`` has already recorded the
     # new question there.
     again = not turn.fresh and turn.open_field == field.name
+    pending = missing if missing is not None else spec.missing(turn.flow, turn.known)
+    group = _together(field, pending)
+    if len(group) >= 2:
+        notices = [] if again else [n for n in (item.warn(lang) for item in group) if n]
+        lead = (field.lead or {}).get(lang) or (field.lead or {}).get("fr") or ""
+        asked = _TOGETHER.get(lang, _TOGETHER["fr"]).format(
+            items=_listed([item.named(lang) for item in group], lang)
+        )
+        text = "\n".join(part for part in (prefix, f"{lead} {asked}".strip(), *notices) if part)
+        # Exact: a rewrite asked for one field of the four.
+        return replace(say(text, question=key, step=step, voiced=False), asks=None)
     notice = None if again else field.warn(lang)
     text = "\n".join(part for part in (prefix, field.ask(lang), notice) if part)
     # Exact when it carries a prefix or a notice: a rewrite dropped « le plus
     # important » once. Otherwise said in the user's voice.
     outcome = say(text, question=key, step=step, voiced=not (prefix or notice))
     return replace(outcome, asks=None if prefix else field.name, notice=notice)
+
+
+_TOGETHER = {"fr": "Dis-moi {items} 🙂", "en": "Tell me {items} 🙂"}
+_AND = {"fr": "et", "en": "and"}
+
+
+def _together(field: FormField, missing: Sequence[FormField]) -> list[FormField]:
+    """The missing fields asked with ``field``, in form order, ``field`` first."""
+    if not field.together:
+        return []
+    group = [item for item in missing if item.together == field.together]
+    return [field, *(item for item in group if item.name != field.name)] if field in group else []
+
+
+def _listed(items: list[str], language: str) -> str:
+    if len(items) < 2:
+        return "".join(items)
+    return f"{', '.join(items[:-1])} {_AND.get(language, _AND['fr'])} {items[-1]}"
 
 
 def xaf(amount: int) -> str:

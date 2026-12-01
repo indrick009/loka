@@ -18,6 +18,11 @@ _TYPE = FormField(
         "d'étudiant, ou autre ?",
         "en": "Which document is it? ID card, passport, driving licence, student card, or other?",
     },
+    together="facts",
+    short={
+        "fr": "quel document c'est (CNI, passeport, permis…)",
+        "en": "which document it is (ID card, passport, licence…)",
+    },
 )
 _SHARE = "Partage la position WhatsApp, ou donne la ville et le quartier."
 
@@ -30,6 +35,11 @@ DECLARE_FORM = (
             "fr": f"Où l'as-tu trouvé ? {_SHARE}",
             "en": "Where did you find it? Share the location, or give the city and district.",
         },
+        together="facts",
+        short={
+            "fr": "où tu l'as trouvé",
+            "en": "where you found it",
+        },
     ),
     FormField(
         "found_on",
@@ -37,6 +47,11 @@ DECLARE_FORM = (
         {
             "fr": "Quand l'as-tu trouvé ?",
             "en": "When did you find it?",
+        },
+        together="facts",
+        short={
+            "fr": "quand",
+            "en": "when",
         },
     ),
     FormField(
@@ -69,6 +84,11 @@ CLAIM_FORM = (
             "fr": "Quel est le nom complet écrit sur le document ?",
             "en": "What is the full name written on the document?",
         },
+        together="facts",
+        short={
+            "fr": "le nom écrit dessus",
+            "en": "the name written on it",
+        },
     ),
     FormField(
         "place",
@@ -77,6 +97,11 @@ CLAIM_FORM = (
             "fr": f"Où l'as-tu perdu, à peu près ? {_SHARE}",
             "en": "Where did you lose it, roughly? Share the location, or give the city.",
         },
+        together="facts",
+        short={
+            "fr": "où tu l'as perdu, à peu près",
+            "en": "where you lost it, roughly",
+        },
     ),
     FormField(
         "lost_on",
@@ -84,6 +109,11 @@ CLAIM_FORM = (
         {
             "fr": "Quand l'as-tu perdu, à peu près ?",
             "en": "When did you lose it, roughly?",
+        },
+        together="facts",
+        short={
+            "fr": "quand, à peu près",
+            "en": "when, roughly",
         },
     ),
     FormField(

@@ -577,7 +577,7 @@ class DatingTurns:
             await desk.settle(
                 turn, step=FlowStep.COLLECT_FIELD, question_key=key, context=stored(known)
             )
-            return ask_field(turn, DATING, field, prefix=prefix)
+            return ask_field(turn, DATING, field, prefix=prefix, missing=missing)
         member = Profile.create(
             user_id=user,
             now=turn.now,

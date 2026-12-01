@@ -30,6 +30,16 @@ class FormField:
     topic: str
     question: Mapping[str, str]
     notice: Mapping[str, str] | None = None
+    # Fields of one group are asked in one sentence while several are missing:
+    # one message instead of four, so one model call instead of four (decision
+    # of 1 Dec 2026). ``short`` names the field in that sentence (« ton âge »);
+    # ``lead`` opens it when this field comes first (the welcome).
+    together: str | None = None
+    short: Mapping[str, str] | None = None
+    lead: Mapping[str, str] | None = None
+
+    def named(self, language: str) -> str:
+        return (self.short or {}).get(language) or (self.short or {}).get("fr") or self.topic
 
     def ask(self, language: str) -> str:
         return self.question.get(language) or self.question["fr"]

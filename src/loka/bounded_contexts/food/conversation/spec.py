@@ -27,6 +27,11 @@ RESTAURANT_FORM = (
         "restaurant_name",
         "the restaurant's name",
         {"fr": "Comment s'appelle ton restaurant ?", "en": "What is your restaurant called?"},
+        together="restaurant",
+        short={
+            "fr": "le nom de ton restaurant",
+            "en": "your restaurant's name",
+        },
     ),
     FormField(
         "place",
@@ -35,6 +40,11 @@ RESTAURANT_FORM = (
             "fr": f"Où se trouve le restaurant ? {_SHARE}",
             "en": "Where is the restaurant? Share your WhatsApp location, or give the "
             "city and district.",
+        },
+        together="restaurant",
+        short={
+            "fr": "où il se trouve (ville et quartier, ou partage ta position WhatsApp)",
+            "en": "where it is (city and district, or share your WhatsApp location)",
         },
     ),
     FormField(

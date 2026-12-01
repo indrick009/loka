@@ -20,6 +20,11 @@ TRIP_FORM = (
             "fr": "Tu pars de quelle ville ?",
             "en": "Which city are you leaving from?",
         },
+        together="trip",
+        short={
+            "fr": "ta ville de départ",
+            "en": "the city you leave from",
+        },
     ),
     FormField(
         "destination",
@@ -27,6 +32,11 @@ TRIP_FORM = (
         {
             "fr": "Et tu vas où ?",
             "en": "And where are you going?",
+        },
+        together="trip",
+        short={
+            "fr": "où tu vas",
+            "en": "where you are going",
         },
     ),
     FormField(
@@ -36,6 +46,11 @@ TRIP_FORM = (
             "fr": "Tu voyages quel jour ? Par exemple : demain, samedi, ou le 15/11.",
             "en": "Which day are you travelling? For example: tomorrow, Saturday, or 15/11.",
         },
+        together="trip",
+        short={
+            "fr": "le jour du voyage (demain, samedi, le 15/11…)",
+            "en": "the travel day (tomorrow, Saturday, 15/11…)",
+        },
     ),
     FormField(
         "passengers",
@@ -43,6 +58,11 @@ TRIP_FORM = (
         {
             "fr": "Combien de places faut-il réserver ?",
             "en": "How many seats should I book?",
+        },
+        together="trip",
+        short={
+            "fr": "combien de places",
+            "en": "how many seats",
         },
     ),
 )
