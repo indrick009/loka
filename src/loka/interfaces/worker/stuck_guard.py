@@ -50,6 +50,31 @@ _ASKING_TEAM = {
     "fr": "Bonne question 🙏 Je vérifie avec l'équipe et je te reviens très vite.",
     "en": "Good question 🙏 I'm checking with the team and will get back to you shortly.",
 }
+# A reply about to come back the same: said instead, once, before any hold.
+# Holding at the first repeat left members unanswered all night — a member
+# without a photo asked for one again and again, a restaurant owner asking to
+# remove a dish read « C'est publié ! » again (load test of 1 Dec 2026).
+REPEATED = "repeated_reply"
+_RESCUE = {
+    "fr": "Pardon, j'ai l'impression qu'on tourne en rond 🙏 Dis-le-moi autrement, "
+    "ou dis-moi simplement ce que tu veux faire maintenant.",
+    "en": "Sorry, I think we are going round in circles 🙏 Say it another way, or "
+    "just tell me what you want to do now.",
+}
+
+
+def rescue_text(language: str | None) -> str:
+    return _RESCUE["en" if (language or "").casefold().startswith("en") else "fr"]
+
+
+def rescued_lately(thread: list[Exchange]) -> bool:
+    """The rescue was already said in the last lines: now a person is needed."""
+    marks = (_RESCUE["fr"][:30], _RESCUE["en"][:30])
+    return any(
+        line.speaker != "user" and line.text.startswith(marks) for line in thread[-6:]
+    )
+
+
 # The intent of a reply that asks for a person instead of an answer: a request
 # close to what idia does but not offered yet (see ``services/unsupported``).
 ESCALATE = "ESCALATE"

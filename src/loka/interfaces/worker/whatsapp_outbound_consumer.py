@@ -50,9 +50,12 @@ from loka.interfaces.worker.conversation_analysis_consumer import (
 )
 from loka.interfaces.worker.stuck_guard import (
     ESCALATE,
+    REPEATED,
     UNSUPPORTED,
     StuckGuard,
     holding_text,
+    rescue_text,
+    rescued_lately,
 )
 from loka.interfaces.worker.whatsapp_replies import render_reply
 from loka.shared.infrastructure.broker.consumer import (
@@ -287,7 +290,12 @@ class WhatsAppOutboundConsumer(ConsumerBase):
                 _logger.info("reply_dropped_conversation_held", session_id=str(session_id))
                 return
             stuck = await self._guard.check(text, metadata, session_id)
-            if stuck is not None:
+            if stuck is not None and stuck[0] == REPEATED and not rescued_lately(stuck[1]):
+                # Once, the user hears something else and may go on; a hold
+                # only if it goes round again.
+                journal("rescued", recipient, withheld=text)
+                text = rescue_text(_optional_str(metadata, "language"))
+            elif stuck is not None:
                 await self._hold(body, metadata, session_id, recipient, text, stuck)
                 return
         # A photo, when the message names one, is sent with the sentence as its
