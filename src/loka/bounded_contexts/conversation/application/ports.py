@@ -376,6 +376,8 @@ class UsageEntry:
     conversation_id: uuid.UUID | None
     correlation_id: str | None
     occurred_at: datetime
+    # Input tokens served from the provider's prompt cache (see ``LlmUsage``).
+    cached_tokens: int = 0
 
 
 class AiUsageLedger(Protocol):
