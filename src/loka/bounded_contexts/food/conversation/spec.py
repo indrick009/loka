@@ -82,7 +82,11 @@ RULES = (
     "dish of the menu in 'dishes' with its price in FCFA ('2 mil' or '2k' = 2000, "
     "a bare '2' for a dish means 2000), the restaurant's name in "
     "'restaurant_name'. 'Même menu qu'hier', 'même chose', 'pareil' or 'comme "
-    "d'habitude' sets 'same_menu'. 'Le ndolè est fini' is CLOSE_DISHES with 'closed_dishes'; "
+    "d'habitude' sets 'same_menu'. 'Le ndolè est fini', 'enlève le gombo', 'retire', "
+    "'supprime', 'plus de poisson' are CLOSE_DISHES with 'closed_dishes'. 'Aujourd'hui "
+    "c'est seulement X', 'il n'y a que X', 'le menu c'est juste X' replace today's menu: "
+    "PUBLISH_MENU with only those in 'dishes' and 'only_these' true (and a dish to "
+    "remove said with it goes in 'closed_dishes'); "
     "'c'est fini pour aujourd'hui' is CLOSE_MENU. Someone who wants to eat or "
     "asks where to find a dish is FOOD_SEARCH, with 'dish' when he names one. A "
     "line number picked from a list idia sent goes in 'choice'; several lines "
@@ -106,6 +110,7 @@ ENTITIES: dict[str, Any] = {
         },
     },
     "same_menu": {"type": "boolean"},
+    "only_these": {"type": "boolean"},
     "closed_dishes": {"type": "array", "items": {"type": "string"}},
     "dish": {"type": "string"},
     "choice": {"type": "integer"},
@@ -134,6 +139,8 @@ def validate(entities: dict[str, Any], flow: FlowName) -> ExtractedFacts:
             facts["dishes"] = dishes
     if entities.get("same_menu") is True:
         facts["same_menu"] = True
+    if entities.get("only_these") is True:
+        facts["only_these"] = True
     closed = entities.get("closed_dishes")
     if isinstance(closed, list):
         names = [text for text in (text_of(item, longest=60) for item in closed) if text]

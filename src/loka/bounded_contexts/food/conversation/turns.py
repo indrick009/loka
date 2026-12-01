@@ -179,6 +179,10 @@ class FoodTurns:
         # asked again (decision of 25 Nov 2026).
         previous = (today.dishes if today is not None else []) + await self._store.past_dishes(rid)
         kept = today.dishes if today is not None and today.is_open else []
+        if turn.facts.get("only_these"):
+            # « Aujourd'hui c'est seulement le ndolè »: the menu is these dishes,
+            # the others are taken off (load test of 1 Dec 2026, the gombo stayed).
+            kept = []
         merged = [old for old in kept if not any(old.same_line(new.name) for new in dishes)]
         for new in dishes:
             had = [old for old in previous if old.same_line(new.name)]
