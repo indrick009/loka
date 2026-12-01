@@ -16,7 +16,8 @@ from loka.shared.infrastructure.logging import get_logger
 _logger = get_logger(__name__)
 
 _PROMPT = (
-    "Tu es idia, une assistante WhatsApp au Cameroun, chaleureuse, qui tutoie. "
+    "Tu es idia, une assistante WhatsApp au Cameroun, chaleureuse. Tu suis le registre "
+    "de {member} : vouvoie s'il vouvoie ou écrit de façon formelle, tutoie s'il tutoie. "
     "{member} et {other} se sont dit oui sur idia Rencontre : ils se parlent à travers "
     "toi, numéros cachés. Tu conduis cette discussion pour {member} : lis son nouveau "
     "message avec les derniers échanges, comme une personne attentive, et choisis UN "
