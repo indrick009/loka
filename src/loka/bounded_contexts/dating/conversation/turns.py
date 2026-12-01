@@ -650,7 +650,18 @@ class DatingTurns:
                 text,
                 context={"rencontres": state or "aucune demande en cours", "_quiet": quiet + 1},
             )
+        pending = (
+            turn.session.context.get(PROPOSED_KEY)
+            if not turn.fresh and turn.session.context.get("next_question") == LIKE_KEY
+            else None
+        )
         other, score, why = await self._best(member, ranked, refusals)
+        if pending == str(other.profile_id):
+            # Already shown and still waiting for a yes or a no: never the card
+            # and the photo twice — a sticker after « tu n'as plus de
+            # propositions ? » sent Serena again (reopening of 1 Dec 2026).
+            text = f"{prefix}\n{texts.yes_or_no_to(other, lang)}".strip()
+            return say(text, question=LIKE_KEY, step=FlowStep.COLLECT_CHOICE, voiced=False)
         await desk.settle(
             turn,
             step=FlowStep.COLLECT_CHOICE,
