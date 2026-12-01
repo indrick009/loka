@@ -104,6 +104,14 @@ class FoodTurns:
         )
         return ask_field(turn, FOOD, field, prefix=prefix)
 
+    async def _ask_text(self, turn: PlugTurn, desk: PlugDesk, text: str) -> TurnOutcome:
+        """The dishes question in words of its own, still awaiting the dishes."""
+        key = FOOD.question_key("dishes")
+        await desk.settle(
+            turn, step=FlowStep.COLLECT_FIELD, question_key=key, context=stored(turn.known)
+        )
+        return say(text, question=key, step=FlowStep.COLLECT_FIELD, voiced=False)
+
     async def _done(
         self,
         turn: PlugTurn,
@@ -157,11 +165,17 @@ class FoodTurns:
             if today is not None and today.is_open and today.open_dishes():
                 live = texts.menu_live(restaurant.name, today.open_dishes(), lang)
                 return await self._done(turn, desk, live, voiced=False)
+        unpriced = turn.facts.get("unpriced")
+        if not dishes and isinstance(unpriced, list) and unpriced:
+            asked = texts.prices_of([str(name) for name in unpriced], lang)
+            return await self._ask_text(turn, desk, f"{prefix}\n{asked}".strip())
         if not dishes:
             hint = texts.same_menu_hint(lang) if last is not None else ""
             return await self._ask(turn, desk, "dishes", f"{prefix} {hint}".strip())
         menu = await self._publish(restaurant, dishes, turn)
         text = texts.menu_published(restaurant.name, menu.open_dishes(), lang)
+        if isinstance(unpriced, list) and unpriced:
+            text += "\n\n" + texts.unpriced_left_out([str(name) for name in unpriced], lang)
         text += await self._sides_question(menu, lang)
         return await self._complete(turn, desk, menu, f"{prefix}\n{text}".strip())
 

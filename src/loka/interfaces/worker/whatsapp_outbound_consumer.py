@@ -270,11 +270,19 @@ class WhatsAppOutboundConsumer(ConsumerBase):
             return
         # A model-written sentence wins; the template is the fallback for the
         # deterministic path and for every deployment without an AI key.
-        text = _optional_str(metadata, "text") or render_reply(
-            reply_kind=reply_kind,
-            question_key=_optional_str(metadata, "question_key"),
-            intent=_optional_str(metadata, "intent"),
-            language=_optional_str(metadata, "language"),
+        # A sticker or a photo sent alone has no caption: never the stock « C'est
+        # bien noté… » under it (Duclair, after his yes, 1 Dec 2026, 05:52).
+        bare_media = bool(metadata.get("media_object_key")) and not metadata.get("text")
+        text = (
+            ""
+            if bare_media
+            else _optional_str(metadata, "text")
+            or render_reply(
+                reply_kind=reply_kind,
+                question_key=_optional_str(metadata, "question_key"),
+                intent=_optional_str(metadata, "intent"),
+                language=_optional_str(metadata, "language"),
+            )
         )
         answering = _optional_str(metadata, "answering")
         if answering is not None and session_id is not None:
@@ -302,7 +310,7 @@ class WhatsAppOutboundConsumer(ConsumerBase):
             delay = waited(
                 await last_written(self._database, session_id), datetime.now(UTC)
             )
-            if delay is not None and not metadata.get("media_burst_of"):
+            if delay is not None and text and not metadata.get("media_burst_of"):
                 # Answered long after it was written (a maintenance, an outage):
                 # the member is greeted with an apology in their own tone first.
                 thread = await self._guard.thread(session_id)

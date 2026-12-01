@@ -21,6 +21,7 @@ from loka.bounded_contexts.conversation.infrastructure.messaging_composition imp
     CONVERSATION_SESSION_REPOSITORY,
 )
 from loka.bounded_contexts.dating.conversation import texts
+from loka.bounded_contexts.dating.conversation.keys import PROPOSED_KEY
 from loka.bounded_contexts.dating.conversation.ranking import proposing, ranked_for
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
@@ -81,7 +82,7 @@ async def _still_waiting(
 
 
 async def _silent_side(
-    store: SqlAlchemyDatingStore, redis: Redis, now: datetime
+    store: SqlAlchemyDatingStore, desk: ConversationDesk, redis: Redis, now: datetime
 ) -> list[_Nudge]:
     """A yes not answered after ``ASK_AFTER_MINUTES``: the one who has not
     answered sees that person again, once. Laure's yes to Morel never reached
@@ -100,6 +101,10 @@ async def _silent_side(
         if await redis.exists(key):
             continue
         asked.add(sid)
+        if await desk.shown(silent.user_id, PROPOSED_KEY) == str(waiting.profile_id):
+            # Already in front of him, waiting for his yes or no: a reminder only.
+            nudges.append(_Nudge(key, silent, texts.still_awaits(waiting)))
+            continue
         text = f"{texts.someone_waits()}\n{texts.proposal(waiting, 'fr')}"
         nudges.append(_Nudge(key, silent, text, waiting.photo_key or None, proposing(waiting)))
     return nudges
@@ -122,7 +127,7 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
     async with unit_of_work(database) as uow:
         store = SqlAlchemyDatingStore(uow.session)
         desk = ConversationDesk(uow, uow.repository(CONVERSATION_SESSION_REPOSITORY))
-        nudges = await _silent_side(store, redis, now)
+        nudges = await _silent_side(store, desk, redis, now)
         since = now - timedelta(days=LOOK_BACK_DAYS)
         # One message per member, naming everyone he waits on.
         yeses: dict[str, tuple[Profile, list[Profile]]] = {}

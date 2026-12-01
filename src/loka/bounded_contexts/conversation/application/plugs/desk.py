@@ -118,6 +118,11 @@ class ConversationDesk:
             and bool(session.context.get("next_question"))
         )
 
+    async def shown(self, user_id: uuid.UUID, key: str) -> Any:
+        """A value his conversation holds, such as the person last shown to him."""
+        session = await self._sessions.latest_by_user(user_id)
+        return session.context.get(key) if session is not None else None
+
     async def notify_phone(self, phone: str, text: str, *, now: datetime) -> bool:
         """Write to a number that is not a user, such as an agency's, on the
         thread it last used with idia. ``False`` when it never wrote."""

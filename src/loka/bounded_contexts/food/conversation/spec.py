@@ -126,8 +126,15 @@ def validate(entities: dict[str, Any], flow: FlowName) -> ExtractedFacts:
     raw = entities.get("dishes")
     if isinstance(raw, list) and raw:
         dishes = []
+        unpriced = []
         for item in raw:
             if not isinstance(item, dict):
+                continue
+            named = text_of(item.get("name"), longest=60)
+            if named and item.get("price") in (None, "", 0):
+                # Named without a price: asked by name, never the whole menu
+                # question again (Caroline, journal of 1 Dec 2026, 08:20).
+                unpriced.append(named)
                 continue
             try:
                 line = MenuDish.of(item.get("name"), item.get("price"))
@@ -137,6 +144,8 @@ def validate(entities: dict[str, Any], flow: FlowName) -> ExtractedFacts:
                 rejected[f"dish:{item.get('name')}"] = exc.message
         if dishes:
             facts["dishes"] = dishes
+        if unpriced:
+            facts["unpriced"] = unpriced
     if entities.get("same_menu") is True:
         facts["same_menu"] = True
     if entities.get("only_these") is True:

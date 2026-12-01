@@ -437,6 +437,15 @@ def someone_waits() -> str:
     return "Quelqu'un aimerait faire ta connaissance et attend ta réponse 💛"
 
 
+def still_awaits(other: Profile) -> str:
+    """The reminder for a person already shown and not answered: never the card
+    again (Duclair's card reached the same member at 05:53 and at 08:02, 1 Dec 2026)."""
+    return (
+        f"{other.first_name} attend toujours ta réponse 💛 Tu aimerais faire sa "
+        "connaissance ? Réponds OUI ou NON."
+    )
+
+
 def still_waiting_talk(silent: Profile, *, confirmed: bool, wanted: bool = False) -> str:
     """A talk where the other has not answered for hours; ``wanted`` when
     someone else said yes to this member meanwhile."""

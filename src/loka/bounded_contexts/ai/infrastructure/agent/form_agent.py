@@ -179,7 +179,7 @@ class FormAgent:
                 line = f"- {item.name}: {item.topic}"
                 schema = deps.spec.entities.get(item.name)
                 if schema:
-                    line += f" — format {json.dumps(schema, ensure_ascii=False)}"
+                    line += f" — given as {_format(schema)}"
                 if item.notice and known.get(item.name) in (None, "", []):
                     line += " (notice appended)"
                 fields.append(line)
@@ -220,15 +220,14 @@ class FormAgent:
             known = {**deps.facts, **checked.facts}
             missing = [item.name for item in deps.spec.missing(deps.flow, known)]
             rejected = dict(checked.rejected)
-            for name, value in given.items():
+            for name in given:
                 schema = entities.get(name)
                 kept = name in checked.facts or name in rejected
-                if schema and value is not None and not kept:
+                if schema and facts.get(name) is not None and not kept:
                     # Dropped in silence by the domain, so the model believed it
                     # kept « looking: PEU_IMPORTE » given as a string (replay of
                     # 7 Nov 2026) and moved on.
-                    shape = json.dumps(schema, ensure_ascii=False)
-                    rejected[name] = f"not kept: give it as {shape}"
+                    rejected[name] = f"not kept: give it as {_format(schema)}"
             return {
                 "accepted": sorted(name for name in checked.facts if name not in deps.facts),
                 "rejected": rejected,
@@ -251,12 +250,35 @@ def _earlier_place(place: dict[str, Any] | None) -> list[str]:
     ]
 
 
+_SCALARS = {
+    "integer": "a whole number (30, not text)",
+    "number": "a number",
+    "string": "text",
+    "boolean": "true or false",
+}
+
+
+def _format(schema: dict[str, Any]) -> str:
+    """How a field is given, in words for a plain value.
+
+    Shown « format {"type": "integer"} », the model recorded age_min as that
+    very object for « 30 a 33ans », so the ages were asked twice more
+    (journal of 1 Dec 2026, 06:59 Douala)."""
+    kind = schema.get("type")
+    if isinstance(kind, str) and kind in _SCALARS:
+        return _SCALARS[kind]
+    return json.dumps(schema, ensure_ascii=False)
+
+
 def _shaped(schema: dict[str, Any] | None, value: Any) -> Any:
     """A single value where the domain wants a list becomes a list of one.
 
     A list sent as a JSON string — what Gemini does with nested objects — is
     read as the list it spells.
     """
+    if schema and schema.get("type") in _SCALARS and isinstance(value, dict):
+        # The format copied as the value: nothing was said.
+        return None
     if schema and schema.get("type") in ("array", "object") and isinstance(value, str):
         with contextlib.suppress(ValueError):
             value = json.loads(value)

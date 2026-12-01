@@ -237,6 +237,15 @@ def unpriced_left_out(names: Sequence[str], language: str) -> str:
     return f"No price read for: {listed}. Send them with a price to add them."
 
 
+def prices_of(names: Sequence[str], language: str) -> str:
+    """The price of dishes the restaurateur named without one."""
+    listed = " et de ".join(f"« {name} »" for name in names[:8])
+    if _fr(language):
+        return f"C'est noté 👍 Quel est le prix de {listed} ?"
+    listed_en = " and ".join(f"\"{name}\"" for name in names[:8])
+    return f"Noted 👍 What is the price of {listed_en}?"
+
+
 def morning_reminder(name: str, yesterday: Sequence[MenuDish]) -> str:
     """Each morning, to a restaurant whose menu of the day is not out yet."""
     text = f"Bonjour 👋 C'est l'heure de publier le menu du jour de {name} 🍲"
