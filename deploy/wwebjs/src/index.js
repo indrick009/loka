@@ -21,6 +21,8 @@
 const express = require('express');
 const QRCode = require('qrcode');
 const pino = require('pino');
+const fs = require('fs');
+const path = require('path');
 const { Client, LocalAuth, Location, MessageMedia } = require('whatsapp-web.js');
 const inbound = require('./inbound');
 const { outboundContent } = require('./outbound');
@@ -39,7 +41,23 @@ const gateway = { client: null, qr: null, connected: false, starting: false };
 // Phone number -> the chat id WhatsApp knows it by (a @lid one, nowadays).
 const chatIds = new Map();
 
+// Chromium's lock files survive the container they were made in: the next one
+// read « the profile appears to be in use » and never started (redeploy of
+// 1 Dec 2026). Only one browser runs per container, so a lock found before it
+// starts is always stale.
+function clearStaleLocks() {
+  const dir = path.join(AUTH_DIR, `session-${SESSION_NAME}`);
+  for (const name of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
+    try {
+      fs.rmSync(path.join(dir, name), { force: true });
+    } catch (error) {
+      log.warn({ error: error.message, name }, 'stale lock not removed');
+    }
+  }
+}
+
 function newClient() {
+  clearStaleLocks();
   return new Client({
     authStrategy: new LocalAuth({ dataPath: AUTH_DIR, clientId: SESSION_NAME }),
     puppeteer: {
