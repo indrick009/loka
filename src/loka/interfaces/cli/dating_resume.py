@@ -69,7 +69,11 @@ QUIET = timedelta(hours=20)
 MATCH_QUIET = timedelta(days=7)
 # A « non » is explained by what the member wrote just before it was stored.
 REASON_WINDOW = timedelta(minutes=3)
-_BARE = {"non", "no", "nn", "non merci", "pas du tout", "nope", "non non"}
+# Words that answer without saying why: never kept as a reason.
+_BARE = {
+    "non", "no", "nn", "non merci", "pas du tout", "nope", "non non", "ok", "oki",
+    "merci", "merci quand même", "une autre", "une autre stp", "suivant", "next",
+}
 CARD_DELAY_SECONDS = 3
 
 
@@ -146,6 +150,19 @@ async def _reasons(database: Database) -> int:
     return found
 
 
+def _last_told() -> dict[str, datetime]:
+    """Per phone (digits), when idia last wrote to it."""
+    told: dict[str, datetime] = {}
+    for line in JOURNAL.read_text(encoding="utf-8").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("event") == "out":
+            told[str(event.get("phone", "")).lstrip("+")] = datetime.fromisoformat(event["at"])
+    return told
+
+
 async def _phones(session: Any) -> dict[uuid.UUID, str]:
     """Profile id to the phone of its owner's latest conversation, digits only."""
     rows = await session.execute(
@@ -165,6 +182,8 @@ async def plan(settings: Settings, database: Database, now: datetime) -> list[St
     async with unit_of_work(database) as uow:
         store = SqlAlchemyDatingStore(uow.session)
         wrote = await store.last_wrote()
+        # Written to lately (a proposal, a reminder): not one more message today.
+        told = _last_told()
         refusals = await store.refusals()
         members = {m.user_id: m for m in await store.members()}
         latest: dict[uuid.UUID, ConversationSessionRow] = {}
@@ -176,6 +195,8 @@ async def plan(settings: Settings, database: Database, now: datetime) -> list[St
             if row.user_id is not None:
                 latest[row.user_id] = row
         for user_id, row in latest.items():
+            if now - told.get(row.phone_e164.lstrip("+"), datetime.min.replace(tzinfo=UTC)) < QUIET:
+                continue
             step = await _step_of(store, judge, refusals, members.get(user_id), row, wrote, now)
             if step is not None:
                 steps.append(step)
@@ -209,6 +230,16 @@ async def _step_of(
             return None
         line = f"On reprend ton profil Rencontre là où on s'était arrêtés. {field.ask('fr')}"
         return Step(user_id, phone, f"inscription: {name}", [line])
+    raw = context.get(PROPOSED_KEY)
+    owed = dating and question in (LIKE_KEY, UNLOCK_KEY) and isinstance(raw, str)
+    proposed = await store.profile(uuid.UUID(raw)) if owed and isinstance(raw, str) else None
+    if proposed is not None and question == UNLOCK_KEY:
+        # A match waiting for its unlock: the amount goes out exactly.
+        line = f"Ton match avec {proposed.first_name} t'attend toujours 💛"
+        return Step(
+            user_id, phone, f"déblocage: {proposed.first_name}", [line],
+            exact=texts.match(proposed, "fr"),
+        )
     if await store.in_relation(user_id) or await store.matched_since(
         member.profile_id, now - MATCH_QUIET
     ):
@@ -223,15 +254,6 @@ async def _step_of(
             "quand tu veux, je lui transmets."
         )
         return Step(user_id, phone, f"discussion: {other.first_name}", [line])
-    raw = context.get(PROPOSED_KEY)
-    owed = dating and question in (LIKE_KEY, UNLOCK_KEY) and isinstance(raw, str)
-    proposed = await store.profile(uuid.UUID(raw)) if owed and isinstance(raw, str) else None
-    if proposed is not None and question == UNLOCK_KEY:
-        line = f"Ton match avec {proposed.first_name} t'attend toujours 💛"
-        return Step(
-            user_id, phone, f"déblocage: {proposed.first_name}", [line],
-            exact=texts.match(proposed, "fr"),
-        )
     if proposed is not None and question == LIKE_KEY and member.could_meet(proposed):
         return Step(
             user_id, phone, f"oui/non dû: {proposed.first_name}",
