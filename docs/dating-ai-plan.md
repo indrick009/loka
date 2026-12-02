@@ -3,6 +3,39 @@
 Statut (29 nov.) : construit sur la branche `feat/dating-agent`, testé au banc, **pas en prod**.
 Ouvert : on ajoute ici toute nouvelle idée.
 
+## Architecture v2 (décidée le 2 déc. 2026)
+
+Constat du 1er déc. : l'IA avait été posée **par-dessus** l'ancienne machine.
+Trois ou quatre IA parlaient pour un seul message (lecture, agent, texte du
+domaine, réécriture). Résultat : des contradictions, des questions forcées et
+des infos redemandées. Recherche faite (Anthropic, OpenAI, Rasa CALM, CQRS) :
+**l'IA comprend et parle, le code décide de ce qui est permis et tient l'état.**
+
+```
+WhatsApp → routeur → agent Rencontre (socle IA commun + outils Rencontre)
+   commandes → dating/application (domaine pur) → résultats typés + événements
+   lectures  → vues SQL (candidats, historique, situation)
+   matching  → service entremetteuse : filtres SQL, puis classement IA
+   présentation : fiches, montants et mentions légales exacts ; secours si l'IA tombe
+événements (rappel, matin, réponse de l'autre) → le même agent écrit le message
+```
+
+Étapes (chacune vérifiée au replay avant la suivante) :
+1. **Lectures SQL** : vivier de candidats filtré en base (sexe des deux côtés,
+   déjà répondu, a dit non, match récent), historique, situation d'un membre.
+2. **Commandes** `dating/application` : chaque action renvoie un résultat
+   typé (proposé, personne ne reste et pourquoi, oui enregistré, match…),
+   jamais une phrase.
+3. **Socle d'agent commun** (`ai/.../agent/base`) : personnalité, registre,
+   langue, expressions, stickers, cache, journal d'usage, secours.
+4. **Agent Rencontre** sur le socle : un seul appel avec outils par message ;
+   plus de lecture préalable ni de réécriture pour un membre inscrit.
+5. **Présentation** : `dating/presentation/` = la fiche exacte et les
+   textes de secours, rien d'autre. `texts.py` disparaît.
+6. **Événements** : les rappels et l'envoi du matin deviennent des
+   événements que l'agent transforme en message.
+7. Puis l'inscription (agent formulaire) et la discussion entre membres.
+
 ## Avancement (29 nov. 2026)
 
 - **0. Photo :** fait.

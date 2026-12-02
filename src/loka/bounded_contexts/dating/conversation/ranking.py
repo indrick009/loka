@@ -27,22 +27,17 @@ async def ranked_for(
     """Everyone the member could meet and has not answered, best first. Nor
     anyone who already said no to them: Dave was shown Ornela, who had passed
     on him (journal of 25 Nov 2026, 10:26)."""
-    excluded = await store.answered(member.profile_id) | await store.passed_by(member.profile_id)
-    members = await store.members()
-    # Nor anyone with a recent match: Eva, matched with Ismaël and waiting for
-    # his payment, came first for Hermann (27 Nov 2026).
     since = now - timedelta(days=MATCH_QUIET_DAYS)
-    for other in members:
-        if str(other.profile_id) not in excluded and await store.matched_since(
-            other.profile_id, since
-        ):
-            excluded.add(str(other.profile_id))
+    # Filtered in the database (see ``DatingStore.pool``): nor anyone with a
+    # recent match — Eva, matched with Ismaël and waiting for his payment,
+    # came first for Hermann (27 Nov 2026).
+    pool = await store.pool(member, matched_since=since)
     return best_candidates(
         member,
-        members,
-        excluded=excluded,
+        pool,
+        excluded=set(),
         refusals=await store.refusals(),
-        tastes=tastes_of(members, await store.all_answers()),
+        tastes=tastes_of(await store.members(), await store.all_answers()),
         last_wrote=await store.last_wrote(),
         now=now,
     )
