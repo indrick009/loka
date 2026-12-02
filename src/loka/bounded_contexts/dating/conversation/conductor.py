@@ -20,15 +20,24 @@ from typing import TYPE_CHECKING
 from loka.bounded_contexts.conversation.application.plugs.forms import say
 from loka.bounded_contexts.conversation.application.plugs.turn import PlugDesk, PlugTurn
 from loka.bounded_contexts.conversation.application.services.message_language import language_of
+from loka.bounded_contexts.conversation.application.services.privacy import fold
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.turn import (  # noqa: E501
     TurnOutcome,
 )
 from loka.bounded_contexts.dating.application.matchmaking import ranked_for
-from loka.bounded_contexts.dating.conversation.agent_actions import TurnActions
-from loka.bounded_contexts.dating.conversation.keys import LIKE_KEY, PROPOSED_KEY
-from loka.bounded_contexts.dating.domain.attributes import MUST, Wish
+from loka.bounded_contexts.dating.conversation.agent_actions import Pending, TurnActions
+from loka.bounded_contexts.dating.conversation.answers import NEXT, read_answer
+from loka.bounded_contexts.dating.conversation.keys import (
+    ASKED_TRAIT,
+    FOR_KEY,
+    LIKE_KEY,
+    PROPOSED_KEY,
+    TRAIT_KEY,
+)
+from loka.bounded_contexts.dating.domain.attributes import ASKABLE, MUST, Wish
 from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent, DatingSituation
 from loka.bounded_contexts.dating.domain.profile import Profile
+from loka.bounded_contexts.dating.presentation import fallback
 from loka.shared.domain.knowledge.speech import STICKER_PREFIX
 from loka.shared.domain.knowledge.voice import register_of
 from loka.shared.infrastructure.conversation_log import journal
@@ -45,10 +54,10 @@ _LOOKING = {
 }
 # A sticker comes just after the reply, never before it.
 STICKER_DELAY_SECONDS = 3
+# Words that ask for something rather than answer a question.
+_COMMANDS = frozenset({"rencontre", "rencontres", "dating", "menu", "aide", "help", "stop"})
 # Fewer words than this say nothing of the language (« ok », « 5 »).
 MIN_WORDS_TO_SWITCH = 3
-# Only when the model failed after acting: the card or the change is already done.
-_FALLBACK = {"fr": "C'est noté 👍", "en": "Noted 👍"}
 
 
 def card(other: Profile) -> str:
@@ -58,22 +67,24 @@ def card(other: Profile) -> str:
 
 class DatingConductor:
     def __init__(
-        self, turns: DatingTurns, agent: DatingAgent, phones: frozenset[str] | None
+        self, turns: DatingTurns, agent: DatingAgent | None, phones: frozenset[str] | None
     ) -> None:
         self._turns = turns
         self._agent = agent
         # Only these numbers while it is tried; everyone with None.
         self._phones = phones
 
-    def conducts(self, phone: str) -> bool:
-        return self._phones is None or phone in self._phones
+    def led_by_model(self, phone: str) -> bool:
+        return self._agent is not None and (self._phones is None or phone in self._phones)
 
-    async def conduct(
-        self, turn: PlugTurn, desk: PlugDesk, member: Profile
-    ) -> TurnOutcome | None:
+    def conducts(self, phone: str) -> bool:
+        """Without a model, everyone: the fallback answers (see ``_fallback``)."""
+        return self._agent is None or self._phones is None or phone in self._phones
+
+    async def conduct(self, turn: PlugTurn, desk: PlugDesk, member: Profile) -> TurnOutcome:
         """One model call leads the turn: its tools act (``TurnActions``), its
         sentence is the whole reply — a person's card follows on its own.
-        ``None`` when the model could not be asked and nothing was done."""
+        Without the model, the same tools by rules and a short fallback."""
         proposed = await self._proposed(turn)
         situation = await self._situation(turn, member, proposed)
         if len((turn.text or "").split()) >= MIN_WORDS_TO_SWITCH:
@@ -82,16 +93,23 @@ class DatingConductor:
             # is answered in English.
             turn.session.language = situation.language
         actions = TurnActions(self._turns, turn, desk, member, proposed)
-        reply = await self._agent.conduct(situation, actions)
+        led = self.led_by_model(turn.session.phone.e164)
+        reply = await self._agent.conduct(situation, actions) if led and self._agent else None
         journal(
             "dating_agent_turn",
             str(member.user_id),
             tools=",".join(actions.done) or None,
             refused=",".join(actions.refused) or None,
         )
+        voiced = reply is None
         if reply is None and not actions.done:
-            return None
-        said = reply or _FALLBACK["en" if turn.language.startswith("en") else "fr"]
+            # The model could not be asked: the same tools, by rules.
+            await self._by_rules(turn, actions, proposed)
+        said = reply or fallback.sentence(
+            actions.result,
+            turn.language,
+            pending=actions.proposed.first_name if actions.proposed else None,
+        )
         if actions.outcome is not None:
             # A talk opened: its first words were given to the model to say.
             outcome = replace(actions.outcome, reply_text=said, platform_text=None)
@@ -101,7 +119,7 @@ class DatingConductor:
                 turn, step=pending.step, question_key=pending.question,
                 context=pending.context or {},
             )
-            outcome = say(said, question=pending.question, step=pending.step, voiced=False)
+            outcome = say(said, question=pending.question, step=pending.step, voiced=voiced)
         else:
             # Nothing changed what the next message answers.
             question = turn.session.context.get("next_question")
@@ -109,7 +127,7 @@ class DatingConductor:
                 said,
                 question=question if isinstance(question, str) else None,
                 step=turn.session.step,
-                voiced=False,
+                voiced=voiced,
             )
         if actions.sticker:
             await desk.notify(
@@ -120,6 +138,53 @@ class DatingConductor:
                 delay_seconds=STICKER_DELAY_SECONDS,
             )
         return outcome
+
+    async def _by_rules(
+        self, turn: PlugTurn, actions: TurnActions, proposed: Profile | None
+    ) -> None:
+        """Without the model: a plain yes or no to the person shown, else the
+        next person — the same tools, so the same rules and results."""
+        if proposed is None:
+            await actions.next_person()
+            return
+        answer = read_answer(turn)
+        if answer is None:
+            return
+        await actions.answer_proposal(answer, turn.text or "", None)
+        if answer is False:
+            await actions.next_person()
+
+    async def answer_trait(
+        self, turn: PlugTurn, desk: PlugDesk, member: Profile
+    ) -> TurnOutcome | None:
+        """The answer to the question asked before a yes goes on (« tu fumes ? »);
+        ``None`` when the message is something else, for the agent to read."""
+        key = turn.session.context.get(ASKED_TRAIT)
+        raw = turn.session.context.get(FOR_KEY)
+        text = " ".join((turn.text or "").split())
+        if not isinstance(key, str) or not isinstance(raw, str) or not text or "?" in text:
+            return None
+        if NEXT.search(fold(text)) or fold(text).strip(" .!") in _COMMANDS:
+            # « rencontre » was recorded as a height (check of 2 Dec 2026).
+            return None
+        other = await self._turns._store.profile(uuid.UUID(raw))
+        if other is None or len(text) > 80:
+            return None
+        actions = TurnActions(self._turns, turn, desk, member, None)
+        await actions.answer_trait(key, text, other)
+        result = actions.result
+        if actions.outcome is not None:
+            return actions.outcome
+        pending = actions.pending or Pending()
+        await desk.settle(
+            turn, step=pending.step, question_key=pending.question, context=pending.context or {}
+        )
+        # Said by the voice in the member's register (``say`` is voiced).
+        return say(
+            fallback.sentence(result, turn.language),
+            question=pending.question,
+            step=pending.step,
+        )
 
     async def _proposed(self, turn: PlugTurn) -> Profile | None:
         raw = turn.session.context.get(PROPOSED_KEY)
@@ -163,10 +228,19 @@ class DatingConductor:
             thread=thread,
             message=text,
             language=language_of(text, turn.language),
+            asked=_asked(turn),
             register=register_of(
                 [line.text for line in thread if line.speaker == "member"] + [text]
             ),
         )
+
+
+def _asked(turn: PlugTurn) -> str | None:
+    """The question asked before the member's yes goes on, if one waits."""
+    if turn.session.context.get("next_question") != TRAIT_KEY:
+        return None
+    key = turn.session.context.get(ASKED_TRAIT)
+    return ASKABLE.get(key) if isinstance(key, str) else None
 
 
 def _profile(member: Profile) -> str:

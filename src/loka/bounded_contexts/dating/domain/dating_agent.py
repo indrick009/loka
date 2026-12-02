@@ -41,6 +41,8 @@ class DatingSituation:
     language: str = "fr"
     # « vous » or « tu », as the member writes; ``None`` when unknown.
     register: str | None = None
+    # The question asked before the member's yes goes on (« tu fumes ? »).
+    asked: str | None = None
 
 
 class DatingActions(Protocol):
@@ -51,6 +53,8 @@ class DatingActions(Protocol):
     ) -> dict[str, Any]: ...
 
     async def give_reason(self, reason: str) -> dict[str, Any]: ...
+
+    async def answer_question(self, value: str) -> dict[str, Any]: ...
 
     async def next_person(self) -> dict[str, Any]: ...
 

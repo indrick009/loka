@@ -19,11 +19,11 @@ from loka.bounded_contexts.conversation.infrastructure.messaging_composition imp
     CONVERSATION_SESSION_REPOSITORY,
 )
 from loka.bounded_contexts.dating.application.matchmaking import pick, ranked_for
-from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.ranking import proposing
 from loka.bounded_contexts.dating.domain.judge import MatchJudge
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
+from loka.bounded_contexts.dating.presentation import notices
 from loka.bounded_contexts.food.domain.menu import DOUALA
 from loka.interfaces.worker.maintenance_desk import under_maintenance
 from loka.shared.infrastructure.composition import unit_of_work
@@ -74,7 +74,7 @@ async def propose_once(
             # The matchmaker chooses, as in the conversation (see ``matchmaker``).
             other, _, why = await pick(store, judge, member, ranked, await store.refusals())
             # Said in the member's voice, then the card exactly.
-            said = f"{texts.morning_hello()} {texts.proposal(other, 'fr')}"
+            said = f"{notices.morning_hello()} {notices.proposal(other, 'fr')}"
             await desk.notify(member.user_id, said, now=now)
             if await send_card(desk, member.user_id, other, now=now, steer=proposing(other)):
                 journal("dating_morning", str(member.user_id), other=other.first_name, why=why)

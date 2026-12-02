@@ -14,6 +14,7 @@ writes a sentence the member reads — only a person's card goes out, exactly
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -33,7 +34,6 @@ from loka.bounded_contexts.dating.application.results import (
     YesNoted,
     YesStopped,
 )
-from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.keys import (
     ASKED_TRAIT,
@@ -45,6 +45,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
 )
 from loka.bounded_contexts.dating.domain.matching import wishes_fit
 from loka.bounded_contexts.dating.domain.profile import Profile
+from loka.bounded_contexts.dating.presentation import notices as said
 from loka.shared.domain.knowledge.speech import stickers
 
 if TYPE_CHECKING:
@@ -96,6 +97,8 @@ class TurnActions:
         # A talk opened by a mutual yes says its own first words (see talk).
         self.outcome: TurnOutcome | None = None
         self.sticker: str | None = None
+        # The last application result, said by the fallback when the model is down.
+        self.result: object = None
         self.done: list[str] = []
         self.refused: list[str] = []
 
@@ -149,7 +152,33 @@ class TurnActions:
         outcome = await self._mm.say_yes(self.member, other, score=score, now=now)
         self.member = outcome.member or self.member
         await self._deliver(outcome.notices)
+        self.result = outcome.result
         return await self._after_yes(outcome.result, other)
+
+    async def answer_trait(self, trait: str, value: str, other: Profile) -> dict[str, Any]:
+        """The member's answer to the question asked before their yes goes on;
+        reports what follows, as a tool does."""
+        raw = self._turn.session.context.get("_score")
+        score = float(raw) if isinstance(raw, int | float) else 0.0
+        outcome = await self._mm.answer_trait(
+            self.member, other, trait=trait, value=value, score=score, now=self._turn.now
+        )
+        self.member = outcome.member or self.member
+        self.pending = Pending()
+        await self._deliver(outcome.notices)
+        self.result = outcome.result
+        return await self._after_yes(outcome.result, other)
+
+    async def answer_question(self, value: str) -> dict[str, Any]:
+        """His answer to the question asked before his yes goes on."""
+        context = self._turn.session.context
+        key, raw = context.get(ASKED_TRAIT), context.get(FOR_KEY)
+        if context.get("next_question") != TRAIT_KEY or not isinstance(key, str):
+            return self._refuse("answer_question", "aucune question n'est posée")
+        other = await self._turns._store.profile(uuid.UUID(str(raw))) if raw else None
+        if other is None or not value.strip():
+            return self._refuse("answer_question", "réponse vide ou personne introuvable")
+        return await self.answer_trait(key, value.strip()[:80], other)
 
     async def _after_yes(self, result: object, other: Profile) -> dict[str, Any]:
         if isinstance(result, AskTrait):
@@ -181,6 +210,7 @@ class TurnActions:
             "abus il écrit « réclamation »" + (f" ; où il en est : {standing}" if standing else ""),
         )
 
+
     async def give_reason(self, reason: str) -> dict[str, Any]:
         refused = next(
             (
@@ -206,6 +236,7 @@ class TurnActions:
         if self.outcome is not None:
             return self._refuse("next_person", "une discussion vient de s'ouvrir")
         result = await self._mm.next_for(self.member, now=self._turn.now)
+        self.result = result
         if isinstance(result, BothSaidYes):
             return await self._both_said_yes(result.person, "next_person")
         if isinstance(result, NobodyLeft):
@@ -331,7 +362,7 @@ class TurnActions:
             if await self._turns._store.open_talk_of(to.profile_id) is not None:
                 continue
             if notice.kind == "no_follow_up":
-                await desk.notify(to.user_id, texts.no_follow_up(about), now=now)
+                await desk.notify(to.user_id, said.no_follow_up(about), now=now)
             elif notice.kind == "proposed":
                 steer = Steer(
                     flow=FlowName.DATING_PROFILE,
@@ -339,5 +370,5 @@ class TurnActions:
                     question_key=LIKE_KEY,
                     context={PROPOSED_KEY: str(about.profile_id), "_score": 0.0},
                 )
-                await desk.notify(to.user_id, texts.proposal(about, "fr"), now=now)
+                await desk.notify(to.user_id, said.proposal(about, "fr"), now=now)
                 await send_card(desk, to.user_id, about, now=now, steer=steer)

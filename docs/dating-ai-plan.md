@@ -71,6 +71,20 @@ Avancement :
   Reste en ancien chemin : la réponse à une question de trait, la discussion
   entre membres, le paiement, le retrait par mot-clé, et le secours quand
   l'IA tombe (étape 5).
+- ✅ 5 (2 déc.) : présentation et secours. `dating/presentation/` =
+  `exact.py` (fiche, montant, déblocage, règle photo, mineurs ; jamais
+  réécrits), `notices.py` (ce qu'idia veut dire de lui-même, écrit par la voix),
+  `fallback.py` (une phrase par résultat, français et anglais, quand l'IA ne
+  répond pas). Le conducteur suit **tout** le fil d'un membre inscrit : avec
+  l'IA, sinon avec les mêmes outils appliqués par règles et la phrase de
+  secours. L'ancienne machine à étapes est supprimée pour ce fil
+  (`turns.py` passe de 940 à 560 lignes, 10 textes figés supprimés). Les
+  questions posées avant de transmettre un oui passent par l'agent (outil
+  `answer_question`) ; par règles seulement sans IA. `texts.py` ne garde que
+  l'inscription, la discussion entre membres, la relation et la photo
+  (étape 7). Vérifié sur la vraie base, transaction annulée : avec IA, oui,
+  deux questions, oui réciproque, discussion ouverte ; sans IA, le même
+  parcours en phrases de secours.
 
 ## Avancement (29 nov. 2026)
 

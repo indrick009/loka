@@ -35,10 +35,14 @@ _RULES = (
     "(« je veux une belle femme ») n'est ni un oui ni un non. reason = pourquoi, s'il "
     "le dit, en quelques mots ; sinon null (« elle ne me plaît pas », une demande ou "
     "une question ne sont pas des raisons).\n"
+    "- answer_question : il répond à la question posée avant de transmettre son oui "
+    "(« Question posée » dans la situation) ; value = sa réponse, en ses mots. Un autre "
+    "sujet (« rencontre », une question) n'est pas une réponse : réponds-y et redemande.\n"
     "- give_reason : il explique pourquoi il a dit non à la dernière personne refusée ; "
     "un mot court juste après un non (« le physique ») est la raison de ce non-là.\n"
     "- next_person : il veut voir quelqu'un et personne n'attend sa réponse, ou après "
-    "un non, une raison ou un nouveau critère.\n"
+    "un non, une raison ou un nouveau critère. C'est l'entremetteuse qui décide qui est "
+    "compatible : ne refuse jamais de chercher, n'écarte jamais quelqu'un toi-même.\n"
     "- show_photo : il veut revoir la photo de la personne proposée.\n"
     "- add_wishes : ce qu'il veut ou ne veut pas chez l'autre (physique, teint, âge, "
     "caractère, religion, ville…) ; un âge seul est un minimum. Une ville précise "
@@ -126,6 +130,12 @@ def _register(agent: Agent[_Deps, str]) -> None:
             return await ctx.deps.actions.answer_proposal(liked, member_words, reason)
 
     @agent.tool
+    async def answer_question(ctx: RunContext[_Deps], value: str) -> dict[str, Any]:
+        """His answer to the question asked before his yes goes on, in his words."""
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.answer_question(value)
+
+    @agent.tool
     async def give_reason(ctx: RunContext[_Deps], reason: str) -> dict[str, Any]:
         """Why he turned down the last person refused, in his words."""
         async with ctx.deps.lock:
@@ -187,6 +197,11 @@ def _situation(situation: DatingSituation) -> str:
     )
     answers = "\n".join(f"- {answer}" for answer in situation.answers) or "(aucune)"
     language = "anglais" if situation.language == "en" else "français"
+    asked = (
+        f"Question posée avant de transmettre son oui : {situation.asked}\n"
+        if situation.asked
+        else ""
+    )
     # Said last, next to the message: placed earlier, « Vous avez quelqu'un
     # pour moi ? » was still answered « tu » (check of 2 Dec 2026).
     register = {"vous": ", en le vouvoyant", "tu": ", en le tutoyant"}.get(
@@ -199,6 +214,7 @@ def _situation(situation: DatingSituation) -> str:
         f"Dernière personne refusée : {situation.last_refused or 'aucune'}\n"
         f"Où il en est : {situation.standing or 'rien en cours'}\n"
         f"Qui reste à lui proposer : {situation.left}\n"
+        f"{asked}"
         f"\nDerniers échanges :\n{lines or '(aucun)'}\n\n"
         f"Nouveau message de {who} :\n{situation.message}\n\n"
         f"Ta réponse : en {language}{register}."

@@ -40,6 +40,7 @@ from loka.bounded_contexts.dating.domain.store import DatingStore
 from loka.bounded_contexts.dating.domain.talk import Talk
 from loka.bounded_contexts.dating.domain.talk_agent import TalkAgent, TalkSituation
 from loka.bounded_contexts.dating.domain.talk_reader import TalkLine, TalkReader, TalkReading
+from loka.bounded_contexts.dating.presentation import exact, notices
 from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact, payer_answer
 from loka.bounded_contexts.payment.domain.contact_unlock import DATING_PLUS
 from loka.shared.infrastructure.conversation_log import journal
@@ -475,7 +476,7 @@ class DatingTalk:
         if payer is member:
             await desk.notify(
                 other.user_id,
-                texts.match_waiting(member, "fr"),
+                notices.match_waiting(member, "fr"),
                 now=turn.now,
                 steer=Steer(
                     flow=FlowName.DATING_PROFILE, step=FlowStep.PUBLISHED, question_key=None
@@ -487,10 +488,10 @@ class DatingTalk:
                 question_key=UNLOCK_KEY,
                 context={MATCH_KEY: str(other.profile_id)},
             )
-            return say(texts.match(other, turn.language), question=UNLOCK_KEY, voiced=False)
+            return say(exact.match(other, turn.language), question=UNLOCK_KEY, voiced=False)
         await desk.notify(
             other.user_id,
-            texts.match(member, "fr"),
+            exact.match(member, "fr"),
             now=turn.now, voiced=False,
             steer=Steer(
                 flow=FlowName.DATING_PROFILE,
@@ -500,7 +501,7 @@ class DatingTalk:
             ),
         )
         await desk.settle(turn, step=FlowStep.PUBLISHED, question_key=None, context={})
-        return say(texts.match_waiting(other, turn.language))
+        return say(notices.match_waiting(other, turn.language))
 
     async def _stop(
         self,

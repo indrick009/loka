@@ -20,12 +20,12 @@ from loka.bounded_contexts.conversation.infrastructure.messaging_composition imp
     CONVERSATION_SESSION_REPOSITORY,
 )
 from loka.bounded_contexts.dating.application.matchmaking import ranked_for
-from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.keys import PROPOSED_KEY
 from loka.bounded_contexts.dating.conversation.ranking import proposing
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
+from loka.bounded_contexts.dating.presentation import notices
 from loka.bounded_contexts.food.domain.menu import DOUALA
 from loka.interfaces.worker.maintenance_desk import under_maintenance
 from loka.shared.infrastructure.composition import unit_of_work
@@ -105,9 +105,9 @@ async def _silent_side(
         asked.add(sid)
         if await desk.shown(silent.user_id, PROPOSED_KEY) == str(waiting.profile_id):
             # Already in front of him, waiting for his yes or no: a reminder only.
-            nudges.append(_Nudge(key, silent, texts.still_awaits(waiting)))
+            nudges.append(_Nudge(key, silent, notices.still_awaits(waiting)))
             continue
-        text = f"{texts.someone_waits()} {texts.proposal(waiting, 'fr')}"
+        text = f"{notices.someone_waits()} {notices.proposal(waiting, 'fr')}"
         nudges.append(_Nudge(key, silent, text, waiting))
     return nudges
 
@@ -145,9 +145,9 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
             # (decision of 26 Nov 2026).
             other = await _next_for(store, waiting, now)
             if other is None:
-                nudges.append(_Nudge(key, waiting, texts.still_waiting_yes(names)))
+                nudges.append(_Nudge(key, waiting, notices.still_waiting_yes(names)))
                 continue
-            text = f"{texts.still_waiting_next(names)} {texts.proposal(other, 'fr')}"
+            text = f"{notices.still_waiting_next(names)} {notices.proposal(other, 'fr')}"
             nudges.append(_Nudge(key, waiting, text, other))
         # Members someone said yes to, still unanswered: Morel, in a talk
         # Margaret left, is told someone else waits for him.
@@ -162,7 +162,7 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
             if member is None or them is None:
                 continue
             key = _TALK_KEY.format(talk=talk.talk_id, side=waiter.profile_id, at=waiter.last_at)
-            text = texts.still_waiting_talk(
+            text = notices.still_waiting_talk(
                 them, confirmed=waiter.confirmed, wanted=member.profile_id in wanted
             )
             nudges.append(_Nudge(key, member, text))

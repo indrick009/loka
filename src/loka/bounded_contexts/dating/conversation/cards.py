@@ -10,8 +10,8 @@ import uuid
 from datetime import datetime
 
 from loka.bounded_contexts.conversation.application.plugs.turn import PlugDesk, Steer
-from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.domain.profile import Profile
+from loka.bounded_contexts.dating.presentation import exact
 
 # Just after the sentence that presents the person.
 CARD_DELAY_SECONDS = 3
@@ -28,7 +28,7 @@ async def send_card(
 ) -> bool:
     return await desk.notify(
         user_id,
-        texts.card(other, language),
+        exact.card(other, language),
         now=now,
         steer=steer,
         media_object_key=other.photo_key or None,

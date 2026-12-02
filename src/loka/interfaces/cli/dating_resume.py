@@ -43,7 +43,6 @@ from loka.bounded_contexts.conversation.infrastructure.persistence.messaging_mod
     ConversationSessionRow,
 )
 from loka.bounded_contexts.dating.application.matchmaking import pick, ranked_for
-from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.keys import (
     LIKE_KEY,
@@ -59,6 +58,7 @@ from loka.bounded_contexts.dating.infrastructure.models import (
     DatingProfileRow,
 )
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
+from loka.bounded_contexts.dating.presentation import exact, notices
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import Settings, get_settings
 from loka.shared.infrastructure.conversation_log import journal
@@ -239,7 +239,7 @@ async def _step_of(
         line = f"Ton match avec {proposed.first_name} t'attend toujours 💛"
         return Step(
             user_id, phone, f"déblocage: {proposed.first_name}", [line],
-            exact=texts.match(proposed, "fr"),
+            exact=exact.match(proposed, "fr"),
         )
     if await store.in_relation(user_id) or await store.matched_since(
         member.profile_id, now - MATCH_QUIET
@@ -258,7 +258,7 @@ async def _step_of(
     if proposed is not None and question == LIKE_KEY and member.could_meet(proposed):
         return Step(
             user_id, phone, f"oui/non dû: {proposed.first_name}",
-            [texts.still_awaits(proposed)],
+            [notices.still_awaits(proposed)],
         )
     if dating and question == TALK_KEY:
         return None
@@ -266,7 +266,7 @@ async def _step_of(
     if not ranked:
         return None
     other, _, why = await pick(store, judge, member, ranked, refusals)
-    said = f"{texts.morning_hello()} {texts.proposal(other, 'fr')}"
+    said = f"{notices.morning_hello()} {notices.proposal(other, 'fr')}"
     return Step(user_id, phone, "nouvelle proposition", [said], card=other, why=why)
 
 
