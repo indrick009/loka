@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import replace
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from loka.bounded_contexts.conversation.application.plugs.forms import say
@@ -37,6 +38,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
 from loka.bounded_contexts.dating.domain.attributes import ASKABLE, MUST, Wish
 from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent, DatingSituation
 from loka.bounded_contexts.dating.domain.profile import Profile
+from loka.bounded_contexts.dating.domain.talk_reader import TalkLine
 from loka.bounded_contexts.dating.presentation import fallback
 from loka.shared.domain.knowledge.speech import STICKER_PREFIX
 from loka.shared.domain.knowledge.voice import register_of
@@ -195,45 +197,61 @@ class DatingConductor:
     async def _situation(
         self, turn: PlugTurn, member: Profile, proposed: Profile | None
     ) -> DatingSituation:
-        store = self._turns._store
-        recent = await store.recent_answers(member.profile_id)
-        answers = [
-            f"{card(other)} — {'oui' if liked else 'non'}" + (f" ({reason})" if reason else "")
-            for other, liked, reason in recent
-        ]
-        ranked = await ranked_for(store, member, now=turn.now)
-        left = (
-            f"{len(ranked)} personne(s) compatible(s)"
-            if ranked
-            else "personne de compatible pour l'instant (critères, âge ou endroit où il cherche)"
-        )
         thread_of = self._turns._talk._thread_of
         thread = await thread_of(turn.session.id) if thread_of else []
         text = " ".join((turn.text or "").split())
         if thread and thread[-1].speaker == "member" and thread[-1].text.strip() == text:
             thread = thread[:-1]
-        last_no = next(((o, r) for o, liked, r in recent[:1] if not liked), None)
-        return DatingSituation(
-            last_refused=(
-                f"{card(last_no[0])} — raison : {last_no[1] or 'pas encore donnée'}"
-                if last_no
-                else None
-            ),
-            member=member.first_name,
-            profile=_profile(member),
-            proposed=card(proposed) if proposed else None,
-            answers=answers,
-            standing=await self._turns._standing(member, turn.language),
-            left=left,
-            thread=thread,
-            message=text,
-            language=language_of(text, turn.language),
-            asked=_asked(turn),
-            register=register_of(
-                [line.text for line in thread if line.speaker == "member"] + [text]
-            ),
+        return await describe(
+            self._turns, member, thread=thread, text=text, language=turn.language,
+            proposed=proposed, asked=_asked(turn), now=turn.now,
         )
 
+
+async def describe(
+    turns: DatingTurns,
+    member: Profile,
+    *,
+    thread: list[TalkLine],
+    text: str,
+    language: str,
+    proposed: Profile | None,
+    now: datetime,
+    asked: str | None = None,
+) -> DatingSituation:
+    """All the agent is told about a member: in a turn, or when idia writes first."""
+    store = turns._store
+    recent = await store.recent_answers(member.profile_id)
+    answers = [
+        f"{card(other)} — {'oui' if liked else 'non'}" + (f" ({reason})" if reason else "")
+        for other, liked, reason in recent
+    ]
+    ranked = await ranked_for(store, member, now=now)
+    left = (
+        f"{len(ranked)} personne(s) compatible(s)"
+        if ranked
+        else "personne de compatible pour l'instant (critères, âge ou endroit où il cherche)"
+    )
+    last_no = next(((o, r) for o, liked, r in recent[:1] if not liked), None)
+    said = [line.text for line in thread if line.speaker == "member"] + ([text] if text else [])
+    return DatingSituation(
+        last_refused=(
+            f"{card(last_no[0])} — raison : {last_no[1] or 'pas encore donnée'}"
+            if last_no
+            else None
+        ),
+        member=member.first_name,
+        profile=_profile(member),
+        proposed=card(proposed) if proposed else None,
+        answers=answers,
+        standing=await turns._standing(member, language),
+        left=left,
+        thread=thread,
+        message=text,
+        language=language_of(text, language) if text else language,
+        asked=asked,
+        register=register_of(said),
+    )
 
 def _asked(turn: PlugTurn) -> str | None:
     """The question asked before the member's yes goes on, if one waits."""

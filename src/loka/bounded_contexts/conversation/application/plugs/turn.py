@@ -87,6 +87,10 @@ class PlugDesk(Protocol):
 
     async def notify_phone(self, phone: str, text: str, *, now: datetime) -> bool: ...
 
+    async def session_of(self, user_id: uuid.UUID) -> uuid.UUID | None:
+        """The conversation another user was last written to on."""
+        ...
+
     async def busy(self, user_id: uuid.UUID, *, now: datetime) -> bool:
         """The user is answering a question right now: nothing unasked cuts in."""
         ...

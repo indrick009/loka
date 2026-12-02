@@ -75,3 +75,8 @@ class DatingAgent(Protocol):
     async def conduct(self, situation: DatingSituation, actions: DatingActions) -> str | None:
         """The reply idia sends before what the actions add; ``None`` when the
         model could not be asked: the thread falls back to the rules."""
+
+    async def write(self, situation: DatingSituation, what: str) -> str | None:
+        """A message idia sends on its own (a proposal, a reminder, news about
+        another member): ``what`` says what to tell; the words are the
+        model's, from the member's situation. ``None`` when it cannot be asked."""

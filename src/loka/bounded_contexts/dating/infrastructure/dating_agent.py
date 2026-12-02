@@ -76,6 +76,19 @@ _RULES = (
 )
 
 
+_WRITES_FIRST = (
+    "ICI, IDIA ÉCRIT DE LUI-MÊME : le membre n'a rien écrit de nouveau. Tu n'as aucun "
+    "outil. Écris le message demandé (« Ce qu'idia doit lui dire maintenant ») et RIEN "
+    "d'autre : tout ce qu'il dit, avec tes mots, chaque prénom et chaque chiffre "
+    "gardés, une à trois phrases ; ne parle pas d'autre chose (ses critères, d'autres "
+    "personnes). La « Personne proposée » de la situation est celle qu'idia lui "
+    "présente maintenant, pas quelqu'un qui attend. "
+    "Ne réagis à rien, ne répète pas une phrase déjà envoyée, n'invente rien. Si une "
+    "fiche de personne suit, ne la recopie pas : annonce-la. Les règles d'outils "
+    "ci-dessous ne s'appliquent pas ici."
+)
+
+
 def _instructions() -> str:
     return "\n\n".join(
         (_RULES, f"Comment marche idia Rencontre : {GUIDE['Rencontre']}", voix(with_stickers=True))
@@ -99,6 +112,27 @@ class PydanticDatingAgent:
             settings, name="dating", instructions=_instructions(), deps_type=_Deps, output_type=str
         )
         _register(self._agent)
+        # The same voice and knowledge, no tools: idia writes first.
+        self._writer: Agent[None, str] = build_agent(
+            settings,
+            name="dating-notice",
+            instructions=f"{_WRITES_FIRST}\n\n{_instructions()}",
+            deps_type=type(None),
+            output_type=str,
+        )
+
+    async def write(self, situation: DatingSituation, what: str) -> str | None:
+        run = await run_agent(
+            self._writer,
+            f"{_situation(situation)}\n\nCe qu'idia doit lui dire maintenant : {what}",
+            deps=None,
+            name="dating-notice",
+            model=self._settings.default_model,
+            record=self._record,
+        )
+        if run is None:
+            return None
+        return " ".join(str(run.output).split()) or None
 
     async def conduct(self, situation: DatingSituation, actions: DatingActions) -> str | None:
         run = await run_agent(
@@ -216,6 +250,6 @@ def _situation(situation: DatingSituation) -> str:
         f"Qui reste à lui proposer : {situation.left}\n"
         f"{asked}"
         f"\nDerniers échanges :\n{lines or '(aucun)'}\n\n"
-        f"Nouveau message de {who} :\n{situation.message}\n\n"
+        f"Nouveau message de {who} :\n{situation.message or '(aucun : idia écrit de lui-même)'}\n\n"
         f"Ta réponse : en {language}{register}."
     )

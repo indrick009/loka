@@ -16,13 +16,14 @@ from datetime import UTC, datetime, timedelta
 from redis.asyncio import Redis
 
 from loka.bounded_contexts.conversation.application.plugs.desk import ConversationDesk
+from loka.bounded_contexts.conversation.infrastructure.composition import domain_turns
 from loka.bounded_contexts.conversation.infrastructure.messaging_composition import (
     CONVERSATION_SESSION_REPOSITORY,
 )
-from loka.bounded_contexts.dating.application.matchmaking import ranked_for
-from loka.bounded_contexts.dating.conversation.cards import send_card
+from loka.bounded_contexts.dating.application.results import Proposed
 from loka.bounded_contexts.dating.conversation.keys import PROPOSED_KEY
 from loka.bounded_contexts.dating.conversation.ranking import proposing
+from loka.bounded_contexts.dating.conversation.turns import DatingTurns
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
 from loka.bounded_contexts.dating.presentation import notices
@@ -62,6 +63,8 @@ class _Nudge:
     text: str
     # A person to show: the card follows the text, exactly, with the photo.
     card: Profile | None = None
+    # Who the notice is about: the written message must name them.
+    names: tuple[str, ...] = ()
 
 
 async def _still_waiting(
@@ -105,21 +108,24 @@ async def _silent_side(
         asked.add(sid)
         if await desk.shown(silent.user_id, PROPOSED_KEY) == str(waiting.profile_id):
             # Already in front of him, waiting for his yes or no: a reminder only.
-            nudges.append(_Nudge(key, silent, notices.still_awaits(waiting)))
+            nudges.append(
+                _Nudge(key, silent, notices.still_awaits(waiting), names=(waiting.first_name,))
+            )
             continue
         text = f"{notices.someone_waits()} {notices.proposal(waiting, 'fr')}"
         nudges.append(_Nudge(key, silent, text, waiting))
     return nudges
 
 
-async def _next_for(
-    store: SqlAlchemyDatingStore, member: Profile, now: datetime
-) -> Profile | None:
-    ranked = await ranked_for(store, member, now=now)
-    return ranked[0][0] if ranked else None
+async def _next_for(turns: DatingTurns, member: Profile, now: datetime) -> Profile | None:
+    """The matchmaker's pick, as in the conversation; nobody when none."""
+    result = await turns.matchmaking.next_for(member, now=now)
+    return result.person if isinstance(result, Proposed) else None
 
 
-async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
+async def nudge_once(
+    database: Database, redis: Redis, settings: Settings, *, now: datetime
+) -> int:
     if not FIRST_HOUR <= now.astimezone(DOUALA).hour < LAST_HOUR:
         return 0
     if await under_maintenance(redis):
@@ -128,6 +134,7 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
     sent = 0
     async with unit_of_work(database) as uow:
         store = SqlAlchemyDatingStore(uow.session)
+        turns = domain_turns(uow, settings)["dating"]
         desk = ConversationDesk(uow, uow.repository(CONVERSATION_SESSION_REPOSITORY))
         nudges = await _silent_side(store, desk, redis, now)
         since = now - timedelta(days=LOOK_BACK_DAYS)
@@ -143,12 +150,14 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
             names = [s.first_name for s in silents]
             # Three hours at most: the next profile comes with the news
             # (decision of 26 Nov 2026).
-            other = await _next_for(store, waiting, now)
+            other = await _next_for(turns, waiting, now)
             if other is None:
-                nudges.append(_Nudge(key, waiting, notices.still_waiting_yes(names)))
+                nudges.append(
+                    _Nudge(key, waiting, notices.still_waiting_yes(names), names=tuple(names))
+                )
                 continue
             text = f"{notices.still_waiting_next(names)} {notices.proposal(other, 'fr')}"
-            nudges.append(_Nudge(key, waiting, text, other))
+            nudges.append(_Nudge(key, waiting, text, other, names=tuple(names)))
         # Members someone said yes to, still unanswered: Morel, in a talk
         # Margaret left, is told someone else waits for him.
         wanted = {silent.profile_id for _, silent in await _still_waiting(store, now, since)}
@@ -165,7 +174,7 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
             text = notices.still_waiting_talk(
                 them, confirmed=waiter.confirmed, wanted=member.profile_id in wanted
             )
-            nudges.append(_Nudge(key, member, text))
+            nudges.append(_Nudge(key, member, text, names=(them.first_name,)))
         told: set[str] = set()
         matched_after = now - timedelta(days=MATCH_QUIET_DAYS)
         for nudge in nudges:
@@ -178,11 +187,16 @@ async def nudge_once(database: Database, redis: Redis, *, now: datetime) -> int:
                 continue
             if await desk.busy(nudge.member.user_id, now=now):
                 continue
-            said = await desk.notify(nudge.member.user_id, nudge.text, now=now)
-            if said and nudge.card is not None:
-                said = await send_card(
-                    desk, nudge.member.user_id, nudge.card, now=now, steer=proposing(nudge.card)
-                )
+            # Written by the agent from the member's situation; the card after it.
+            said = await turns.writer.tell(
+                desk,
+                nudge.member,
+                nudge.text,
+                now=now,
+                card=nudge.card,
+                steer=proposing(nudge.card) if nudge.card is not None else None,
+                names=nudge.names,
+            )
             if said:
                 told.add(uid)
                 await redis.set(nudge.key, "1", ex=_KEEP_SECONDS)
@@ -202,7 +216,7 @@ async def sweep_forever(database: Database, settings: Settings) -> None:
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     while True:
         try:
-            await nudge_once(database, redis, now=datetime.now(UTC))
+            await nudge_once(database, redis, settings, now=datetime.now(UTC))
         except Exception as exc:  # the next sweep tries again
             _logger.warning("dating_nudges_failed", error=type(exc).__name__)
         await asyncio.sleep(SWEEP_EVERY_SECONDS)

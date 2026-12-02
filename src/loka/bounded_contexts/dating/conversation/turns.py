@@ -40,6 +40,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
     TRAIT_KEY,
     UNLOCK_KEY,
 )
+from loka.bounded_contexts.dating.conversation.notice_writer import NoticeWriter
 from loka.bounded_contexts.dating.conversation.spec import DATING, country_of
 from loka.bounded_contexts.dating.conversation.talk import DatingTalk, ThreadOf
 from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent
@@ -159,6 +160,16 @@ class DatingTurns:
         # The model conducts the member's thread (decision of 27 Nov 2026); the
         # same tools answer by rules when it cannot be asked (architecture v2).
         self._conductor = DatingConductor(self, agent, agent_phones)
+        # What idia tells a member on its own, written by the same agent.
+        self._writer = NoticeWriter(self, agent, thread_of)
+
+    @property
+    def matchmaking(self) -> Matchmaking:
+        return self._matchmaking
+
+    @property
+    def writer(self) -> NoticeWriter:
+        return self._writer
 
     async def leads(self, session: ConversationSession, text: str) -> str | None:
         """The intent to apply without a reading model, when the matchmaker

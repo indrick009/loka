@@ -85,6 +85,16 @@ Avancement :
   (étape 7). Vérifié sur la vraie base, transaction annulée : avec IA, oui,
   deux questions, oui réciproque, discussion ouverte ; sans IA, le même
   parcours en phrases de secours.
+- ✅ 6 (2 déc.) : ce qu'idia dit de lui-même passe par l'entremetteuse
+  (`conversation/notice_writer.py`, mode `DatingAgent.write` sans outils) :
+  l'envoi du matin, les rappels, la relance après pause, et les nouvelles pour
+  un autre membre (« quelqu'un t'a dit oui », « n'a pas donné suite »). Le
+  code décide quoi dire (`presentation/notices`) ; l'agent l'écrit à partir de
+  toute la situation du membre ; la fiche part seule. Garde : chaque prénom
+  concerné et chaque chiffre doivent rester, sinon la réécriture classique dit
+  le texte (l'agent avait remplacé « Kerane n'a pas donné suite » par un
+  message sur les critères). L'envoi du matin et les rappels choisissent par
+  `Matchmaking.next_for` (l'IA entremetteuse), plus par le classement brut.
 
 ## Avancement (29 nov. 2026)
 

@@ -361,8 +361,11 @@ class TurnActions:
                 continue
             if await self._turns._store.open_talk_of(to.profile_id) is not None:
                 continue
+            writer = self._turns.writer
             if notice.kind == "no_follow_up":
-                await desk.notify(to.user_id, said.no_follow_up(about), now=now)
+                await writer.tell(
+                    desk, to, said.no_follow_up(about), now=now, names=(about.first_name,)
+                )
             elif notice.kind == "proposed":
                 steer = Steer(
                     flow=FlowName.DATING_PROFILE,
@@ -370,5 +373,6 @@ class TurnActions:
                     question_key=LIKE_KEY,
                     context={PROPOSED_KEY: str(about.profile_id), "_score": 0.0},
                 )
-                await desk.notify(to.user_id, said.proposal(about, "fr"), now=now)
-                await send_card(desk, to.user_id, about, now=now, steer=steer)
+                await writer.tell(
+                    desk, to, said.proposal(about, "fr"), now=now, card=about, steer=steer
+                )
