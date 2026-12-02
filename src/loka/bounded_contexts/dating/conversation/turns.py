@@ -22,6 +22,7 @@ from loka.bounded_contexts.conversation.domain.entities.conversation_session imp
     FlowStep,
 )
 from loka.bounded_contexts.dating.conversation import texts
+from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.conductor import DatingConductor
 from loka.bounded_contexts.dating.conversation.keys import (
     ASKED_TRAIT,
@@ -353,7 +354,6 @@ class DatingTurns:
             texts.trait_question_for(other, ASKABLE[key]),
             question=TRAIT_KEY,
             step=FlowStep.COLLECT_CHOICE,
-            voiced=False,
         )
 
     async def _trait(self, turn: PlugTurn, desk: PlugDesk, member: Profile) -> TurnOutcome | None:
@@ -514,7 +514,7 @@ class DatingTurns:
                 return await self._propose(turn, desk, member, prefix=texts.back_on_market(lang))
         await desk.settle(turn, step=FlowStep.COLLECT_CHOICE, question_key=BACK_KEY, context={})
         return say(
-            texts.in_relation(lang), question=BACK_KEY, step=FlowStep.COLLECT_CHOICE, voiced=False
+            texts.in_relation(lang), question=BACK_KEY, step=FlowStep.COLLECT_CHOICE
         )
 
     async def _close(
@@ -662,7 +662,7 @@ class DatingTurns:
             # and the photo twice — a sticker after « tu n'as plus de
             # propositions ? » sent Serena again (reopening of 1 Dec 2026).
             text = f"{prefix}\n{texts.yes_or_no_to(other, lang)}".strip()
-            return say(text, question=LIKE_KEY, step=FlowStep.COLLECT_CHOICE, voiced=False)
+            return say(text, question=LIKE_KEY, step=FlowStep.COLLECT_CHOICE)
         await desk.settle(
             turn,
             step=FlowStep.COLLECT_CHOICE,
@@ -674,14 +674,9 @@ class DatingTurns:
                 PROPOSED_AT: turn.now.timestamp(),
             },
         )
+        await send_card(desk, member.user_id, other, now=turn.now, language=lang)
         text = f"{prefix}\n{texts.proposal(other, lang)}".strip()
-        return say(
-            text,
-            question=LIKE_KEY,
-            step=FlowStep.COLLECT_CHOICE,
-            voiced=False,
-            media=other.photo_key or None,
-        )
+        return say(text, question=LIKE_KEY, step=FlowStep.COLLECT_CHOICE)
 
     async def _look(self, photo: str | None, turn: PlugTurn, sex: object = None) -> _Look:
         """The photo looked at once: refused, kept with an advice, or kept."""
@@ -797,7 +792,6 @@ class DatingTurns:
                 texts.yes_or_no_to(other, lang),
                 question=LIKE_KEY,
                 step=FlowStep.COLLECT_CHOICE,
-                voiced=False,
             )
         if (
             answer is None
@@ -811,20 +805,14 @@ class DatingTurns:
                 texts.yes_or_no_to(other, lang),
                 question=LIKE_KEY,
                 step=FlowStep.COLLECT_CHOICE,
-                voiced=False,
             )
         if answer is None:
             # The person proposed, again, with the photo: rewritten by the model,
             # the bare « réponds OUI ou NON » became « voici quelqu'un qui
             # pourrait te plaire » with no name and no photo (Dave, « rencontre »,
             # journal of 26 Nov 2026, 07:42).
-            return say(
-                texts.proposal(other, lang),
-                question=LIKE_KEY,
-                step=FlowStep.COLLECT_CHOICE,
-                voiced=False,
-                media=other.photo_key or None,
-            )
+            await send_card(desk, member.user_id, other, now=turn.now, language=lang)
+            return say(texts.proposal(other, lang), question=LIKE_KEY, step=FlowStep.COLLECT_CHOICE)
         raw_score = turn.session.context.get("_score")
         score = float(raw_score) if isinstance(raw_score, int | float) else 0.0
         return await self._decide(turn, desk, member, other, liked=answer, score=score)
@@ -907,18 +895,14 @@ class DatingTurns:
             # Not while they talk with someone else, nor while they answer
             # anything else: the proposal would take their thread away. It
             # reaches them when they next ask for profiles.
-            await desk.notify(
-                other.user_id,
-                texts.proposal(member, "fr"),
-                media_object_key=member.photo_key or None,
-                now=turn.now,
-                steer=Steer(
+            steer = Steer(
                     flow=FlowName.DATING_PROFILE,
                     step=FlowStep.COLLECT_CHOICE,
                     question_key=LIKE_KEY,
                     context={PROPOSED_KEY: str(member.profile_id), "_score": score},
-                ),
-            )
+                )
+            await desk.notify(other.user_id, texts.proposal(member, "fr"), now=turn.now)
+            await send_card(desk, other.user_id, member, now=turn.now, steer=steer)
         # One person at a time: after a yes, idia waits for theirs. Proposing the
         # next profile in the same breath read as a loop (journal of 16 Nov
         # 2026, 09:23: « Oui » to Estelle answered with Aïcha). Another profile
@@ -940,7 +924,7 @@ class DatingTurns:
             return await self._close(turn, desk, texts.match_waiting(other, turn.language))
         payer = payer_answer(turn.text, turn.session.phone.e164)
         if payer is None:
-            return say(texts.pay_or_not(), question=UNLOCK_KEY, voiced=False)
+            return say(texts.pay_or_not(), question=UNLOCK_KEY)
         if payer == "":
             return await self._close(turn, desk, texts.unlock_later())
         asked = await self._unlock.request(
@@ -952,5 +936,5 @@ class DatingTurns:
             now=turn.now,
         )
         if not asked:
-            return say(texts.unlock_failed(), question=UNLOCK_KEY, voiced=False)
+            return say(texts.unlock_failed(), question=UNLOCK_KEY)
         return await self._close(turn, desk, texts.unlock_sent(payer))

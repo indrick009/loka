@@ -57,13 +57,14 @@ class ConversationDesk:
         steer: Steer | None = None,
         media_object_key: str | None = None,
         delay_seconds: float = 0,
-        voiced: bool = False,
+        voiced: bool = True,
     ) -> bool:
         """Write to another user, on the thread he last used. ``False`` when he has none.
 
-        ``voiced``: ``text`` says what to tell him; the model writes it in his
-        own register before it goes out. Off only for exact copy (a card, a
-        menu, an amount, a legal notice).
+        ``text`` says what to tell him; the model writes it in his own register
+        before it goes out (skill ``kora-ai-decides``). ``voiced=False`` only for
+        exact copy: a person's card, a menu, an amount, a contact, a link, a
+        ticket, another member's own words.
 
         With ``media_object_key`` the stored image goes out, ``text`` as its caption.
         ``delay_seconds`` holds it back, so a photo follows the list it illustrates.

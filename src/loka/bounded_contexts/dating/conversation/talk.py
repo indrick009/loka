@@ -355,7 +355,7 @@ class DatingTalk:
             await desk.notify(
                 member.user_id,
                 talk_texts.profile_photo(other),
-                now=turn.now,
+                now=turn.now, voiced=False,
                 media_object_key=other.photo_key,
             )
             reply = move.reply or talk_texts.profile_photo_sent(other)
@@ -433,7 +433,10 @@ class DatingTalk:
         side.sent += 1
         talk.acted(member.profile_id, now=turn.now)
         await self._store.save_talk(talk)
-        await desk.notify(other.user_id, talk_texts.relayed(member, text[:LONGEST]), now=turn.now)
+        # Another member's own words: never rewritten.
+        await desk.notify(
+            other.user_id, talk_texts.relayed(member, text[:LONGEST]), now=turn.now, voiced=False
+        )
         return await self._reply(
             turn, desk, talk, other, talk_texts.sent(other, side.messages_left)
         )
@@ -461,7 +464,7 @@ class DatingTalk:
         await desk.notify(
             other.user_id,
             talk_texts.photo_caption(member, video=video),
-            now=turn.now,
+            now=turn.now, voiced=False,
             media_object_key=media_key,
         )
         return await self._reply(
@@ -501,7 +504,7 @@ class DatingTalk:
         await desk.notify(
             other.user_id,
             texts.match(member, "fr"),
-            now=turn.now,
+            now=turn.now, voiced=False,
             steer=Steer(
                 flow=FlowName.DATING_PROFILE,
                 step=FlowStep.COLLECT_CHOICE,
@@ -510,7 +513,7 @@ class DatingTalk:
             ),
         )
         await desk.settle(turn, step=FlowStep.PUBLISHED, question_key=None, context={})
-        return say(texts.match_waiting(other, turn.language), voiced=False)
+        return say(texts.match_waiting(other, turn.language))
 
     async def _stop(
         self,

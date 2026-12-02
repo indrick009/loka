@@ -43,6 +43,7 @@ from loka.bounded_contexts.conversation.infrastructure.persistence.messaging_mod
     ConversationSessionRow,
 )
 from loka.bounded_contexts.dating.conversation import texts
+from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.keys import (
     LIKE_KEY,
     PROPOSED_KEY,
@@ -265,9 +266,8 @@ async def _step_of(
     if not ranked:
         return None
     other, _, why = await pick(store, judge, member, ranked, refusals)
-    return Step(
-        user_id, phone, "nouvelle proposition", [texts.morning_hello()], card=other, why=why
-    )
+    said = f"{texts.morning_hello()} {texts.proposal(other, 'fr')}"
+    return Step(user_id, phone, "nouvelle proposition", [said], card=other, why=why)
 
 
 async def send(database: Database, steps: list[Step], now: datetime) -> int:
@@ -279,17 +279,11 @@ async def send(database: Database, steps: list[Step], now: datetime) -> int:
                 await desk.notify(step.user_id, line, now=now, voiced=True)
             if step.exact:
                 await desk.notify(
-                    step.user_id, step.exact, now=now, delay_seconds=CARD_DELAY_SECONDS
+                    step.user_id, step.exact, now=now, delay_seconds=CARD_DELAY_SECONDS,
+                    voiced=False,
                 )
             if step.card is not None:
-                await desk.notify(
-                    step.user_id,
-                    texts.proposal(step.card, "fr"),
-                    now=now,
-                    steer=proposing(step.card),
-                    media_object_key=step.card.photo_key or None,
-                    delay_seconds=CARD_DELAY_SECONDS,
-                )
+                await send_card(desk, step.user_id, step.card, now=now, steer=proposing(step.card))
             journal(
                 "dating_resume", step.phone, where=step.where,
                 other=step.card.first_name if step.card else None,

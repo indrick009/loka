@@ -53,7 +53,7 @@ async def settle_once(database: Database, settings: Settings) -> None:
                         line.origin,
                         line.destination,
                     ),
-                    now=now,
+                    now=now, voiced=False,
                 )
                 if agency is not None:
                     await desk.notify_phone(

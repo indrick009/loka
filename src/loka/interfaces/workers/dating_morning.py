@@ -19,6 +19,7 @@ from loka.bounded_contexts.conversation.infrastructure.messaging_composition imp
     CONVERSATION_SESSION_REPOSITORY,
 )
 from loka.bounded_contexts.dating.conversation import texts
+from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.matchmaker import pick
 from loka.bounded_contexts.dating.conversation.ranking import proposing, ranked_for
 from loka.bounded_contexts.dating.domain.judge import MatchJudge
@@ -40,8 +41,6 @@ QUIET_HOURS = 20
 MATCH_QUIET_DAYS = 7
 _KEY = "dating:morning:{day}:{profile}"
 _KEEP_SECONDS = 2 * 86400
-# The card follows the greeting, never glued to it.
-CARD_DELAY_SECONDS = 3
 
 
 async def propose_once(
@@ -74,16 +73,10 @@ async def propose_once(
                 continue
             # The matchmaker chooses, as in the conversation (see ``matchmaker``).
             other, _, why = await pick(store, judge, member, ranked, await store.refusals())
-            # The greeting in the member's voice, then the card exactly.
-            await desk.notify(member.user_id, texts.morning_hello(), now=now, voiced=True)
-            if await desk.notify(
-                member.user_id,
-                texts.proposal(other, "fr"),
-                now=now,
-                steer=proposing(other),
-                media_object_key=other.photo_key or None,
-                delay_seconds=CARD_DELAY_SECONDS,
-            ):
+            # Said in the member's voice, then the card exactly.
+            said = f"{texts.morning_hello()} {texts.proposal(other, 'fr')}"
+            await desk.notify(member.user_id, said, now=now)
+            if await send_card(desk, member.user_id, other, now=now, steer=proposing(other)):
                 journal("dating_morning", str(member.user_id), other=other.first_name, why=why)
                 sent += 1
         await uow.commit()

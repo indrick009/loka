@@ -240,7 +240,7 @@ class FoodTurns:
             today = await self._store.menu_of(restaurant.restaurant_id, menu_day(turn.now))
             if today is not None:
                 return await self._complete(turn, desk, today, outcome.text)
-        return await self._done(turn, desk, outcome.text, voiced=False)
+        return await self._done(turn, desk, outcome.text)
 
     async def _complete(
         self, turn: PlugTurn, desk: PlugDesk, menu: DailyMenu, prefix: str
@@ -264,7 +264,7 @@ class FoodTurns:
         )
         if gap is None:
             done = texts.menu_complete(lang) if not skipped else texts.menu_done(lang)
-            return await self._done(turn, desk, f"{prefix}\n\n{done}".strip(), voiced=False)
+            return await self._done(turn, desk, f"{prefix}\n\n{done}".strip())
         dish, needs = gap
         await desk.settle(
             turn,
@@ -277,7 +277,6 @@ class FoodTurns:
             f"{prefix}\n\n{ask}".strip(),
             question=COMPLETE_KEY,
             step=FlowStep.COLLECT_FIELD,
-            voiced=False,
         )
 
     async def _completion_answer(
@@ -349,7 +348,7 @@ class FoodTurns:
                 await desk.settle(
                     turn, step=FlowStep.COLLECT_FIELD, question_key=None, context=context
                 )
-                return say(texts.something_else(lang), voiced=False)
+                return say(texts.something_else(lang))
             if not picks or not all(1 <= pick <= len(offered) for pick in picks):
                 return say(
                     texts.pick_a_number(len(offered), lang),
@@ -367,7 +366,7 @@ class FoodTurns:
                     context={**turn.session.context, FAR_KEY: picks},
                 )
                 return say(
-                    texts.confirm_far(further, lang), question=FAR_QUESTION, voiced=False
+                    texts.confirm_far(further, lang), question=FAR_QUESTION
                 )
             # « 1 et 2 »: every dish picked is passed on (journal of 16 Nov
             # 2026, 09:20: only the Poulet DG was).
@@ -392,7 +391,7 @@ class FoodTurns:
                 if again
                 else texts.nothing_found(dish, place, lang)
             )
-            return say(text, voiced=False)
+            return say(text)
         context = {
             **stored(known),
             HITS_KEY: [
@@ -442,9 +441,9 @@ class FoodTurns:
                 context=context,
             )
             return say(
-                texts.far_declined(lang), question=FOOD.question_key("choice"), voiced=False
+                texts.far_declined(lang), question=FOOD.question_key("choice")
             )
-        return say(texts.yes_or_no(lang), question=FAR_QUESTION, voiced=False)
+        return say(texts.yes_or_no(lang), question=FAR_QUESTION)
 
     async def _show_photos(
         self, found: list[DishOffer], client: uuid.UUID, desk: PlugDesk, turn: PlugTurn
@@ -468,7 +467,7 @@ class FoodTurns:
             await desk.notify(
                 client,
                 caption,
-                now=turn.now,
+                now=turn.now, voiced=False,
                 media_object_key=picture,
                 delay_seconds=PHOTO_SPACING_SECONDS * shown,
             )
@@ -559,7 +558,7 @@ class FoodTurns:
                 texts.to_restaurant(
                     first_name, turn.session.phone.e164, offer["dish"], int(offer["price"]), "fr"
                 ),
-                now=turn.now,
+                now=turn.now, voiced=False,
             )
         # Platform words, never rewritten: the voice once confirmed another dish
         # than the one passed on to the restaurant (replay of 1 Nov 2026).

@@ -96,26 +96,26 @@ async def settle_once(database: Database, settings: Settings) -> None:
                     f"Paiement reçu. Voici le numéro WhatsApp de "
                     f"{target.first_name if target else 'ton match'} : {target_phone}. "
                     f"Écris-lui avec respect, et bonne rencontre ! {AFTER_MATCH}",
-                    now=now,
+                    now=now, voiced=False,
                 )
                 await desk.notify(
                     unlock.target_user_id,
                     f"{payer.first_name if payer else 'Ton match'} a débloqué ton contact "
                     f"et va t'écrire. Son numéro : {payer_phone}. {AFTER_MATCH}",
-                    now=now,
+                    now=now, voiced=False,
                 )
             else:
                 await desk.notify(
                     unlock.payer_user_id,
                     f"Paiement reçu. Voici le numéro de la personne qui a trouvé ton "
                     f"document : {target_phone}. {HANDOVER}",
-                    now=now,
+                    now=now, voiced=False,
                 )
                 await desk.notify(
                     unlock.target_user_id,
                     f"Le propriétaire du document que tu as déclaré a été vérifié par "
                     f"l'équipe idia et va te contacter : {payer_phone}. {HANDOVER}",
-                    now=now,
+                    now=now, voiced=False,
                 )
         await uow.commit()
 

@@ -40,7 +40,7 @@ class BookingTurns:
 
     async def apply(self, turn: PlugTurn, desk: PlugDesk) -> TurnOutcome:
         if turn.session.user_id is None:
-            return say(texts.cancelled(), voiced=False)
+            return say(texts.cancelled())
         stage = None if turn.fresh else turn.open_field
         new_criteria = any(name in turn.facts for name in _CRITERIA)
         if stage == "trip" and not new_criteria:
@@ -108,7 +108,7 @@ class BookingTurns:
         trips: list[dict[str, Any]] = raw_trips if isinstance(raw_trips, list) else []
         pick = chosen(turn)
         if pick is None or not 1 <= pick <= len(trips):
-            return say(texts.pick_a_number(len(trips)), voiced=False)
+            return say(texts.pick_a_number(len(trips)))
         trip = trips[pick - 1]
         line = await self._store.line(uuid.UUID(trip["line_id"]))
         if line is None:
@@ -149,7 +149,7 @@ class BookingTurns:
             and all(1 <= seat <= line.seats for seat in seats)
         )
         if not valid:
-            return say(texts.wrong_seats(passengers, clash), voiced=False)
+            return say(texts.wrong_seats(passengers, clash))
         agency = await self._store.agency(line.agency_id)
         reservation = Reservation.hold(
             line_id=line.line_id,
@@ -191,7 +191,7 @@ class BookingTurns:
             return await self._search(turn, desk)
         given = list(turn.facts.get("passenger_names") or _split_names(turn.text))
         if len(given) != len(reservation.seats):
-            return say(texts.names(len(reservation.seats)), voiced=False)
+            return say(texts.names(len(reservation.seats)))
         reservation.passengers = given
         await self._store.save(reservation)
         await self._settle(turn, desk, key="pay", context={})
@@ -222,7 +222,7 @@ class BookingTurns:
             label=f"idia - billet {trip.get('agency', '')} {reservation.reference}",
         )
         if reference is None:
-            return say(texts.payment_refused(), voiced=False)
+            return say(texts.payment_refused())
         reservation.awaiting_payment(payer_phone=payer, payment_reference=reference, now=turn.now)
         await self._store.save(reservation)
         await self._settle(turn, desk, key=None, context={})

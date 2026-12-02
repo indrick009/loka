@@ -36,7 +36,10 @@ async def credit_once(database: Database, settings: Settings) -> None:
         for credit in await store.credit_new_purchases(now=now):
             _, earned = await store.standing(credit.referrer_user_id)
             await desk.notify(
-                credit.referrer_user_id, texts.credited(credit.commission_xaf, earned), now=now
+                credit.referrer_user_id,
+                texts.credited(credit.commission_xaf, earned),
+                now=now,
+                voiced=False,
             )
             if earned - credit.commission_xaf < CONTACT_THRESHOLD_XAF <= earned:
                 latest = await sessions.latest_by_user(credit.referrer_user_id)
@@ -48,7 +51,9 @@ async def credit_once(database: Database, settings: Settings) -> None:
         # later than the one that delivered what was bought, so it comes last.
         for buyer in await store.buyers_to_invite(now=now):
             url = link(await store.code_of(buyer, now=now), settings.whatsapp.public_phone)
-            await desk.notify(buyer, texts.after_purchase(url), now=now, delay_seconds=5)
+            await desk.notify(
+                buyer, texts.after_purchase(url), now=now, voiced=False, delay_seconds=5
+            )
         await uow.commit()
 
 

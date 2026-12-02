@@ -61,7 +61,7 @@ async def remind_once(database: Database, redis: Redis, *, now: datetime) -> int
             told = await desk.notify(
                 restaurant.owner_user_id,
                 texts.morning_reminder(restaurant.name, last.dishes if last else []),
-                now=now,
+                now=now, voiced=False,
                 steer=Steer(
                     flow=FlowName.FOOD_RESTAURANT,
                     step=FlowStep.COLLECT_FIELD,

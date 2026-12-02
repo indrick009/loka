@@ -69,7 +69,7 @@ class FoundTurns:
         if recorded and not turn.fresh:
             if turn.facts.get("photo"):
                 await self._store.add_photo(uuid.UUID(str(recorded)), str(turn.facts["photo"]))
-                return say(texts.photo_added(lang), voiced=False)
+                return say(texts.photo_added(lang))
             return say(texts.declared(lang))
         asked = await self._ask(turn, desk)
         if asked is not None:

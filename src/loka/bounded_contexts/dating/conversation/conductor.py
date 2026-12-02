@@ -19,12 +19,14 @@ from typing import TYPE_CHECKING, Any
 
 from loka.bounded_contexts.conversation.application.plugs.forms import say
 from loka.bounded_contexts.conversation.application.plugs.turn import PlugDesk, PlugTurn
+from loka.bounded_contexts.conversation.application.services.conversation_voice import numbers_in
 from loka.bounded_contexts.conversation.application.services.privacy import fold
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.turn import (  # noqa: E501
     TurnOutcome,
 )
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import FlowStep
 from loka.bounded_contexts.dating.conversation import texts
+from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.keys import LIKE_KEY, PROPOSED_KEY
 from loka.bounded_contexts.dating.conversation.ranking import ranked_for
 from loka.bounded_contexts.dating.domain.attributes import MUST, Wish
@@ -89,12 +91,12 @@ class DatingConductor:
                 else await self._turns._close(turn, desk, reply or "")
             )
         elif reply:
-            joined = f"{reply}\n\n{outcome.reply_text or ''}".strip()
-            outcome = replace(
-                outcome,
-                reply_text=joined,
-                platform_text=joined if outcome.platform_text else None,
-            )
+            said = f"{reply}\n\n{_exact_part(outcome, reply)}".strip()
+            outcome = replace(outcome, reply_text=said, platform_text=None)
+        elif outcome.platform_text is not None:
+            # No sentence from the model: the domain's says what to say, in the
+            # member's voice.
+            outcome = replace(outcome, platform_text=outcome.reply_text)
         if actions.sticker:
             await desk.notify(
                 member.user_id,
@@ -182,7 +184,7 @@ class _TurnActions:
     def _report(self, tool: str, what: str) -> dict[str, Any]:
         self.done.append(tool)
         then = self.outcome.reply_text if self.outcome is not None else None
-        return {"fait": True, "ce_qui_est_fait": what, "idia_enverra_apres_ta_reponse": then}
+        return {"fait": True, "ce_qui_est_fait": what, "a_dire": then}
 
     # -- the tools -------------------------------------------------------
 
@@ -219,10 +221,18 @@ class _TurnActions:
         if reason and reason.strip():
             self.member = await turns._learn_reason(self.member, other, reason.strip())
             self.outcome = await self._next()
-        else:
-            # Why, asked once (unless skipped twice before), then the next one.
-            self.outcome = await turns._after_no(turn, self._desk, self.member, other)
-        return self._report("answer_proposal", f"non à {other.first_name} enregistré")
+            return self._report("answer_proposal", f"non à {other.first_name} enregistré")
+        # Never a stock « qu'est-ce qui ne t'a pas plu ? » after each no: asked
+        # five times in five minutes to Hermann, who had said « physique » and
+        # « je veux de belles filles » (journal of 1 Dec 2026, 17:37). The model
+        # decides: the next person, or one question in its own words.
+        self.done.append("answer_proposal")
+        return {
+            "fait": True,
+            "ce_qui_est_fait": f"non à {other.first_name} enregistré",
+            "ensuite": "appelle next_person pour la suite ; demande-lui pourquoi, avec "
+            "tes mots, seulement s'il n'a encore rien dit de ce qu'il cherche",
+        }
 
     async def give_reason(self, reason: str) -> dict[str, Any]:
         turns = self._turns
@@ -254,12 +264,13 @@ class _TurnActions:
         if other is None or not other.photo_key:
             return self._refuse("show_photo", "pas de personne proposée avec une photo")
         if self.outcome is None:
+            turn = self._turn
+            await send_card(self._desk, self.member.user_id, other, now=turn.now,
+                            language=turn.language)
             self.outcome = say(
-                texts.photo_again(other, self._turn.language),
+                texts.photo_again(other, turn.language),
                 question=LIKE_KEY,
                 step=FlowStep.COLLECT_CHOICE,
-                voiced=False,
-                media=other.photo_key,
             )
         return self._report("show_photo", f"photo de {other.first_name} renvoyée")
 
@@ -325,13 +336,25 @@ class _TurnActions:
                 texts.yes_or_no_to(self.proposed, self._turn.language),
                 question=LIKE_KEY,
                 step=FlowStep.COLLECT_CHOICE,
-                voiced=False,
             )
         return await self._next()
 
     async def _next(self) -> TurnOutcome:
         """The next person, as the matchmaker picks; nobody left says so."""
         return await self._turns._propose(self._turn, self._desk, self.member, prefix="")
+
+
+def _exact_part(outcome: TurnOutcome, reply: str) -> str:
+    """What of the domain's text must still follow the model's sentence: a
+    text carrying a number (an amount, a price) the sentence did not say; a
+    person's card goes on its own (``cards.send_card``). Anything else the model was told
+    (``a_dire``) and said in its own words: never both, which sent
+    « je te montre quelqu'un d'autre » glued to « qu'est-ce qui ne t'a pas plu ? »
+    (journal of 1 Dec 2026, 12:35)."""
+    text = outcome.reply_text or ""
+    if set(numbers_in(text)) - set(numbers_in(reply)):
+        return text
+    return ""
 
 
 def _profile(member: Profile) -> str:

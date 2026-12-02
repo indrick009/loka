@@ -43,39 +43,36 @@ def ready(language: str) -> str:
     return "Your profile is ready!"
 
 
+def card(other: Profile, language: str) -> str:
+    """A person as shown: data only, sent exactly with the photo. Never the
+    description: members write it for idia's matching alone, on the promise
+    that nobody else reads it. Every sentence around it is the model's
+    (« Voici quelqu'un qui pourrait te plaire » was still fixed copy, 1 Dec 2026)."""
+    age = f"{other.age} ans" if _fr(language) else str(other.age)
+    return f"{other.first_name} · {age} · {other.profession} · {other.city} ({other.country})"
+
+
 def proposal(other: Profile, language: str) -> str:
-    # Never the description: members write it for idia's matching alone, on the
-    # promise that nobody else reads it.
-    where = f"{other.city} ({other.country})"
+    """What to say with a card, written by the model in the member's voice."""
     if _fr(language):
         return (
-            f"Voici quelqu'un qui pourrait te plaire : {other.first_name}, {other.age} ans, "
-            f"{other.profession}, {where}. Vos descriptions vont bien ensemble.\n\n"
-            "Tu aimerais faire sa connaissance ? Réponds OUI ou NON. Si vous dites oui "
-            "tous les deux, vous pourrez vous poser des questions à travers moi avant "
-            "de confirmer."
+            f"Une personne pour toi : {other.first_name}. Tu aimerais faire sa "
+            "connaissance ? Oui ou non. Si vous dites oui tous les deux, vous pourrez vous "
+            "poser des questions à travers moi avant de confirmer."
         )
     return (
-        f"Here is someone you might like: {other.first_name}, {other.age}, "
-        f"{other.profession}, {where}. Your descriptions fit well together.\n\n"
-        "Would you like to meet? Reply YES or NO. If you both say yes, you can ask "
-        "each other questions through me before confirming."
+        f"Someone for you: {other.first_name}. Would you like to meet? Yes or no. If you "
+        "both say yes, you can ask each other questions through me before confirming."
     )
-
-
-def yes_or_no(language: str) -> str:
-    if _fr(language):
-        return "Réponds simplement OUI si cette personne t'intéresse, ou NON."
-    return "Just reply YES if you are interested, or NO."
 
 
 def photo_again(other: Profile, language: str) -> str:
     if _fr(language):
         return (
-            f"Voici à nouveau la photo de {other.first_name} 📸 Tu aimerais faire sa "
-            "connaissance ? Réponds OUI ou NON."
+            f"Voici à nouveau la photo de {other.first_name}. Tu aimerais faire sa "
+            "connaissance ? Oui ou non."
         )
-    return f"Here is {other.first_name}'s photo again 📸 Reply YES or NO."
+    return f"Here is {other.first_name}'s photo again. Would you like to meet? Yes or no."
 
 
 def yes_or_no_to(other: Profile, language: str) -> str:
@@ -422,14 +419,14 @@ def still_waiting_next(silent: list[str]) -> str:
     names = _names(silent, True)
     verb = "n'a" if len(silent) == 1 else "n'ont"
     return (
-        f"{names} {verb} pas encore répondu 💛 Je te préviens dès qu'une réponse "
-        "arrive. Tu n'as pas besoin d'attendre :"
+        f"{names} {verb} pas encore répondu. Je te préviens dès qu'une réponse "
+        "arrive. En attendant, une autre personne pour toi."
     )
 
 
 def morning_hello() -> str:
     """The morning proposal, to someone who asked nothing lately."""
-    return "Bonjour 💛 Une nouvelle personne pour toi aujourd'hui :"
+    return "Bonjour, une nouvelle personne pour toi aujourd'hui."
 
 
 def someone_waits() -> str:

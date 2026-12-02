@@ -92,9 +92,11 @@ class ReferralDesk:
             else:
                 url = link(await store.code_of(session.user_id, now=now), self._idia_phone)
                 referees, earned = await store.standing(session.user_id)
-                await desk.notify(session.user_id, texts.your_link(url, referees, earned), now=now)
                 await desk.notify(
-                    session.user_id, texts.to_forward(url), now=now, delay_seconds=2
+                    session.user_id, texts.your_link(url, referees, earned), now=now, voiced=False
+                )
+                await desk.notify(
+                    session.user_id, texts.to_forward(url), now=now, voiced=False, delay_seconds=2
                 )
             await inbound.mark_processed(message_id)
             await uow.commit()
