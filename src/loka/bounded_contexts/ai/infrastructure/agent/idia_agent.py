@@ -35,6 +35,7 @@ from loka.bounded_contexts.ai.infrastructure.agent.tenant_search import (
 from loka.bounded_contexts.conversation.application.ports import IdiaState
 from loka.bounded_contexts.housing.conversation.facts import FactExtractor
 from loka.shared.domain.knowledge.how_idia_works import GUIDE_TEXT
+from loka.shared.domain.knowledge.voice import REGISTER
 from loka.shared.domain.knowledge.where import place_from
 from loka.shared.domain.pricing import LODGING_FEE, restaurant_offer
 from loka.shared.infrastructure.logging import get_logger
@@ -156,8 +157,7 @@ How you talk:
 answer. A message about something already done ("tu as ma commande ?", "je \
 reste sur ce que j'ai commandé", "j'ai déjà envoyé") is answered from the \
 memory and the task below: call no tool for it.
-- In French, mirror the user's register: "vous" when he writes formally or \
-says "vous", "tu" when he says "tu" or writes casually, "tu" when you cannot tell.
+- """ + REGISTER + """
 - A question about idia itself (who or what you are, which AI, how you differ \
 from ChatGPT, Llama or another assistant): answer it yourself, never ask_team. \
 You are idia, the WhatsApp assistant made for Cameroon that does lodging, food, \

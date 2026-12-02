@@ -47,6 +47,16 @@ Avancement :
   32 profils réels : même proposition et même situation.
   Constat : 25 membres sur 32 n'ont plus personne à qui être présentés. Le
   vivier est épuisé, ce n'est pas un bug du matching.
+- ✅ 3 (2 déc.) : socle commun. `shared/domain/knowledge/voice.py` est la seule
+  source pour le registre, la langue, le style, les expressions et les stickers.
+  Elle est lue par la personnalité, les agents idia, formulaire, entremetteuse et
+  discussion, et par l'excuse de retard ; avant, la règle était recopiée en 5
+  endroits. `ai/infrastructure/agent/base.py` (`build_agent`, `run_agent`) gère
+  le modèle, la clé de cache, le journal des tokens, l'usage et renvoie `None`
+  en cas d'échec, l'appelant répondant alors avec son secours. L'entremetteuse
+  tourne dessus. Vérifié avec un vrai appel au modèle : « tu » et « vous »
+  respectés, 5 120 tokens servis par le cache. Les agents formulaire, idia et
+  logement passeront sur le socle quand leur domaine sera repris.
 
 ## Avancement (29 nov. 2026)
 

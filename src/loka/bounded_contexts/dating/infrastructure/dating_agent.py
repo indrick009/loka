@@ -8,26 +8,19 @@ cache serves it again; the situation comes after. Any failure answers ``None``.
 from __future__ import annotations
 
 import asyncio
-import time
 from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.usage import UsageLimits
 
-from loka.bounded_contexts.ai.infrastructure.agent.models import cached, openrouter_model
+from loka.bounded_contexts.ai.infrastructure.agent.base import build_agent, run_agent
 from loka.bounded_contexts.dating.domain.dating_agent import DatingActions, DatingSituation
 from loka.bounded_contexts.dating.domain.profile import LOOKING
 from loka.shared.domain.knowledge.how_idia_works import GUIDE
-from loka.shared.domain.knowledge.speech import expressions_guide, stickers
+from loka.shared.domain.knowledge.voice import voix
 from loka.shared.domain.pricing import DATING_UNLOCK_SHOWN
 from loka.shared.infrastructure.ai_usage import RecordUsage
 from loka.shared.infrastructure.config.settings import AISettings
-from loka.shared.infrastructure.logging import get_logger
-
-_logger = get_logger(__name__)
-# A turn is a few tool calls and the reply; more is a loop.
-_LIMITS = UsageLimits(request_limit=6)
 
 _RULES = (
     "Tu es idia, une assistante WhatsApp au Cameroun, chaleureuse, en phrases courtes. "
@@ -67,10 +60,7 @@ _RULES = (
     "l'instant. Une question ou une remarque : réponds sans outil, "
     "d'après la situation, sans rien inventer sur personne ; s'il y a une personne "
     "proposée, rappelle doucement qu'elle attend un oui ou un non.\n"
-    "Ta réponse : une à trois phrases, dans la langue de son DERNIER message (anglais s'il "
-    "écrit en anglais, même si la session est en français). "
-    "Parle comme il te parle : vouvoie s'il vouvoie, tutoie s'il tutoie ; le parler "
-    "d'ici seulement s'il l'emploie lui-même. Jamais de numéro ni de description de "
+    "Ta réponse : une à trois phrases. Jamais de numéro ni de description de "
     "quelqu'un d'autre, jamais le teint ni l'âge apparent de personne. Ne répète pas "
     "une phrase que tu viens de dire. Quand personne ne reste à proposer, dis-le avec "
     "tes mots, explique pourquoi si tu le sais (âge cherché, ville) et propose "
@@ -83,19 +73,9 @@ _RULES = (
 
 
 def _instructions() -> str:
-    parts = [_RULES, f"Comment marche idia Rencontre : {GUIDE['Rencontre']}"]
-    guide = expressions_guide()
-    if guide:
-        parts.append(
-            "Le parler d'ici (un guide, pas une liste : c'est le contexte qui décide) :\n"
-            + guide
-        )
-    known = stickers()
-    if known:
-        parts.append(
-            "Stickers (id : quand) :\n" + "\n".join(f"{k} : {v}" for k, v in known.items())
-        )
-    return "\n\n".join(parts)
+    return "\n\n".join(
+        (_RULES, f"Comment marche idia Rencontre : {GUIDE['Rencontre']}", voix(with_stickers=True))
+    )
 
 
 @dataclass(slots=True)
@@ -111,35 +91,23 @@ class PydanticDatingAgent:
     def __init__(self, settings: AISettings, record: RecordUsage | None = None) -> None:
         self._settings = settings
         self._record = record
-        self._agent: Agent[_Deps, str] = Agent(
-            openrouter_model(settings),
-            model_settings=cached("dating"),
-            deps_type=_Deps,
-            output_type=str,
-            instructions=_instructions(),
-            retries=1,
+        self._agent: Agent[_Deps, str] = build_agent(
+            settings, name="dating", instructions=_instructions(), deps_type=_Deps, output_type=str
         )
         _register(self._agent)
 
     async def conduct(self, situation: DatingSituation, actions: DatingActions) -> str | None:
-        started = time.monotonic()
-        try:
-            result = await self._agent.run(
-                _situation(situation), deps=_Deps(actions), usage_limits=_LIMITS
-            )
-        except Exception as exc:  # any failure falls back to the rules
-            _logger.warning("dating_agent_failed", error=type(exc).__name__, detail=str(exc)[:200])
+        run = await run_agent(
+            self._agent,
+            _situation(situation),
+            deps=_Deps(actions),
+            name="dating",
+            model=self._settings.default_model,
+            record=self._record,
+        )
+        if run is None:
             return None
-        if self._record is not None:
-            usage = result.usage()
-            await self._record(
-                "dating_agent",
-                self._settings.default_model,
-                usage.input_tokens or 0,
-                usage.output_tokens or 0,
-                int((time.monotonic() - started) * 1000),
-            )
-        return " ".join(str(result.output).split()) or None
+        return " ".join(str(run.output).split()) or None
 
 
 def _register(agent: Agent[_Deps, str]) -> None:

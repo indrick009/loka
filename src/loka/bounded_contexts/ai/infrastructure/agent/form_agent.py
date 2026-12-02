@@ -26,6 +26,7 @@ from loka.bounded_contexts.ai.infrastructure.agent.models import cached
 from loka.bounded_contexts.conversation.application.plugs.spec import DomainSpec
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import FlowName
 from loka.shared.domain.knowledge.how_idia_works import GUIDE_TEXT
+from loka.shared.domain.knowledge.voice import REGISTER
 from loka.shared.infrastructure.logging import get_logger
 
 _log = get_logger(__name__)
@@ -110,11 +111,8 @@ question and answer it from the conversation.
 - When the user wants another idia service, set act to other_service and \
 leave reply empty.
 - Plain WhatsApp text, no markdown, at most one emoji.
-- In French, mirror the user's register: "vous" when he writes formally or \
-says "vous", "tu" when he says "tu" or writes casually, "tu" when you cannot \
-tell. A business's automatic greeting ("Merci de nous avoir contacté…") is not \
-the person's register: Eatn'smile was answered « proposez-vous » (journal of \
-26 Nov 2026, 07:29).
+- """ + REGISTER + """ Eatn'smile's automatic greeting was answered \
+« proposez-vous » (journal of 26 Nov 2026, 07:29).
 """
 
 
