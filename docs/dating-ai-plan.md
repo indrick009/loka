@@ -36,6 +36,18 @@ WhatsApp → routeur → agent Rencontre (socle IA commun + outils Rencontre)
    événements que l'agent transforme en message.
 7. Puis l'inscription (agent formulaire) et la discussion entre membres.
 
+Avancement :
+- ✅ 1 (2 déc.) : vivier de candidats filtré en SQL (`DatingStore.pool`) ;
+  classement identique pour les 32 profils réels.
+- ✅ 2 (2 déc.) : `dating/application/` : `results.py` (résultats typés),
+  `matchmaking.py` (`Matchmaking` : next_for, standing, say_no, say_yes,
+  answer_trait, learn_reason, add_wishes, set_looking, withdraw, read ;
+  `ranked_for`, `pick`, `partner_waiting`). Les anciens tours délèguent déjà
+  lecture, raison, situation et partenaire en attente. Vérifié sur les
+  32 profils réels : même proposition et même situation.
+  Constat : 25 membres sur 32 n'ont plus personne à qui être présentés. Le
+  vivier est épuisé, ce n'est pas un bug du matching.
+
 ## Avancement (29 nov. 2026)
 
 - **0. Photo :** fait.

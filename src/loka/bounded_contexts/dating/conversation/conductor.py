@@ -25,10 +25,10 @@ from loka.bounded_contexts.conversation.application.use_cases.analyse_conversati
     TurnOutcome,
 )
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import FlowStep
+from loka.bounded_contexts.dating.application.matchmaking import ranked_for
 from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.keys import LIKE_KEY, PROPOSED_KEY
-from loka.bounded_contexts.dating.conversation.ranking import ranked_for
 from loka.bounded_contexts.dating.domain.attributes import MUST, Wish
 from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent, DatingSituation
 from loka.bounded_contexts.dating.domain.matching import wishes_fit

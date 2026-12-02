@@ -19,10 +19,11 @@ from loka.bounded_contexts.conversation.application.plugs.desk import Conversati
 from loka.bounded_contexts.conversation.infrastructure.messaging_composition import (
     CONVERSATION_SESSION_REPOSITORY,
 )
+from loka.bounded_contexts.dating.application.matchmaking import ranked_for
 from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.keys import PROPOSED_KEY
-from loka.bounded_contexts.dating.conversation.ranking import proposing, ranked_for
+from loka.bounded_contexts.dating.conversation.ranking import proposing
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
 from loka.bounded_contexts.food.domain.menu import DOUALA

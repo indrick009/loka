@@ -21,6 +21,7 @@ from loka.bounded_contexts.conversation.domain.entities.conversation_session imp
     FlowName,
     FlowStep,
 )
+from loka.bounded_contexts.dating.application.matchmaking import Matchmaking, pick, ranked_for
 from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.conductor import DatingConductor
@@ -41,14 +42,11 @@ from loka.bounded_contexts.dating.conversation.keys import (
     TRAIT_KEY,
     UNLOCK_KEY,
 )
-from loka.bounded_contexts.dating.conversation.matchmaker import pick
-from loka.bounded_contexts.dating.conversation.ranking import ranked_for
 from loka.bounded_contexts.dating.conversation.spec import DATING, country_of
 from loka.bounded_contexts.dating.conversation.talk import DatingTalk, ThreadOf
 from loka.bounded_contexts.dating.domain.attributes import (
     ASKABLE,
     ASKED_PREFIX,
-    BASE_KEYS,
     fit,
     missing_fact,
 )
@@ -189,6 +187,9 @@ class DatingTurns:
         self._judge = judge
         self._photos = photos
         self._profiles = profiles
+        # The rules, said as results (architecture v2): the turns below only
+        # say them until the agent takes over (see ``dating/application``).
+        self._matchmaking = Matchmaking(store, judge=judge, profiles=profiles)
         self._talk = DatingTalk(
             store,
             unlock=unlock,
@@ -376,23 +377,7 @@ class DatingTurns:
         return await self._after_yes(turn, desk, replace(member, traits=traits), other, score)
 
     async def _read(self, member: Profile) -> Profile:
-        """What the member is and wants, read once from the profile (see
-        ``attributes``); the profile is ranked without when it cannot be read."""
-        if self._profiles is None:
-            return member
-        known = await self._store.attribute_keys()
-        keys = {**dict.fromkeys(known, ""), **BASE_KEYS}
-        reading = await self._profiles.read(member, keys)
-        if reading is None:
-            return member
-        # A reading adds and corrects, never forgets: read again after a reason
-        # of refusal, Serena's profile lost « hygiène », « maturité » and
-        # « stabilité » (26 Nov 2026). What the new reading says wins.
-        traits = {**member.traits, **reading.traits}
-        said = {wish.key for wish in reading.wishes}
-        wishes = (*reading.wishes, *(wish for wish in member.wishes if wish.key not in said))
-        await self._store.update_attributes(member.user_id, traits, wishes)
-        return replace(member, traits=traits, wishes=wishes)
+        return await self._matchmaking.read(member)
 
     async def _after_no(
         self, turn: PlugTurn, desk: PlugDesk, member: Profile, other: Profile
@@ -436,17 +421,7 @@ class DatingTurns:
         return await self._propose(turn, desk, member, prefix=texts.reason_noted(turn.language))
 
     async def _learn_reason(self, member: Profile, other: Profile, reason: str) -> Profile:
-        """Kept with the « non », and read into the member's wishes: « trop
-        jeune », « trop loin », « pas mon style » shape the next proposals."""
-        await self._store.note_reason(member.profile_id, other.profile_id, reason)
-        line = (
-            f"Une personne qui ne m'a pas plu ({other.first_name}, {other.age} ans, "
-            f"{other.profession}, {other.city}) : {reason}"
-        )
-        traits = {k: v for k, v in member.traits.items() if k != REASON_SKIPS}
-        description = f"{member.description}\n{line}"
-        await self._store.update_description(member.user_id, description)
-        return await self._read(replace(member, description=description, traits=traits))
+        return await self._matchmaking.learn_reason(member, other, reason)
 
     async def _more_wishes(
         self, turn: PlugTurn, desk: PlugDesk, member: Profile, wishes: str
@@ -751,15 +726,8 @@ class DatingTurns:
 
     async def _standing(self, member: Profile, language: str) -> str:
         """The member's yeses: those awaiting an answer, those not followed up."""
-        waiting: list[str] = []
-        silent: list[str] = []
-        for other in await self._store.said_yes_to(member.profile_id):
-            answer = await self._store.likes(other.profile_id, member.profile_id)
-            if answer is None:
-                waiting.append(other.first_name)
-            elif answer is False:
-                silent.append(other.first_name)
-        return texts.standing(waiting, silent, language)
+        standing = await self._matchmaking.standing(member)
+        return texts.standing(list(standing.waiting_on), list(standing.not_followed), language)
 
     async def _best(
         self,

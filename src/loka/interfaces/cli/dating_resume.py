@@ -42,6 +42,7 @@ from loka.bounded_contexts.conversation.infrastructure.messaging_composition imp
 from loka.bounded_contexts.conversation.infrastructure.persistence.messaging_models import (
     ConversationSessionRow,
 )
+from loka.bounded_contexts.dating.application.matchmaking import pick, ranked_for
 from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.keys import (
@@ -50,8 +51,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
     TALK_KEY,
     UNLOCK_KEY,
 )
-from loka.bounded_contexts.dating.conversation.matchmaker import pick
-from loka.bounded_contexts.dating.conversation.ranking import proposing, ranked_for
+from loka.bounded_contexts.dating.conversation.ranking import proposing
 from loka.bounded_contexts.dating.conversation.spec import DATING
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.infrastructure.models import (

@@ -22,6 +22,7 @@ from loka.bounded_contexts.conversation.domain.entities.conversation_session imp
     FlowName,
     FlowStep,
 )
+from loka.bounded_contexts.dating.application.matchmaking import partner_waiting
 from loka.bounded_contexts.dating.conversation import talk_texts, texts
 from loka.bounded_contexts.dating.conversation.keys import (
     MATCH_KEY,
@@ -147,22 +148,8 @@ class DatingTalk:
         return say(text, question=key, step=FlowStep.COLLECT_CHOICE, voiced=False)
 
     async def waiting(self, member: Profile) -> Profile | None:
-        """Someone who said yes to this member, and he to them, not yet talked to.
-
-        Their talk could not open when they both said yes, because one of them
-        was already talking with someone else.
-        """
-        if await self._store.open_talk_of(member.profile_id) is not None:
-            return None
-        for partner_id in await self._store.liked_by_both(member.profile_id):
-            if await self._store.ever_talked(member.profile_id, partner_id):
-                continue
-            if await self._store.open_talk_of(partner_id) is not None:
-                continue
-            partner = await self._store.profile(partner_id)
-            if partner is not None:
-                return partner
-        return None
+        """Someone both said yes with, not yet talked to (see ``partner_waiting``)."""
+        return await partner_waiting(self._store, member)
 
     async def begin(
         self,
