@@ -95,6 +95,17 @@ Avancement :
   le texte (l'agent avait remplacé « Kerane n'a pas donné suite » par un
   message sur les critères). L'envoi du matin et les rappels choisissent par
   `Matchmaking.next_for` (l'IA entremetteuse), plus par le classement brut.
+- ✅ 7 (2 déc.) : plus de fichier de textes dans la conversation Rencontre.
+  `texts.py` et `talk_texts.py` deviennent `presentation/replies.py` et
+  `presentation/talk.py`, du contenu pour la voix. La fin d'une inscription,
+  la relation, la photo, le retrait et la discussion entre membres sont dits
+  dans le registre du membre. Restent exacts, et seulement eux : la fiche, la
+  règle des mineurs et des photos, le verdict de l'analyse photo (déjà écrit
+  par une IA), le contact après paiement, les offres avec montant, les mots
+  d'un autre membre et les phrases de l'agent de discussion. L'inscription
+  reste conduite par l'agent formulaire (déjà IA). Vérifié de bout en bout sur
+  la vraie base, transaction annulée : oui, deux questions, oui réciproque,
+  discussion ouverte, question transmise mot pour mot.
 
 ## Avancement (29 nov. 2026)
 

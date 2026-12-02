@@ -1,6 +1,7 @@
-"""Sentences the Rencontre rules still write for the steps the agent does not
-lead yet: registration, a talk between members, a relation, a new photo.
-They go to ``presentation`` or to the agent at step 7 (architecture v2)."""
+"""What the Rencontre rules answer outside the matchmaker's thread: the end of
+a registration, a relation, a new photo, a withdrawal, a payment left for
+later. Content for the voice, which says it in the member's register
+(``say``/``notify`` are voiced); exact copy lives in ``exact``."""
 
 from __future__ import annotations
 

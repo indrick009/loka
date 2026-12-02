@@ -22,7 +22,6 @@ from loka.bounded_contexts.conversation.domain.entities.conversation_session imp
     FlowStep,
 )
 from loka.bounded_contexts.dating.application.matchmaking import Matchmaking, pick, ranked_for
-from loka.bounded_contexts.dating.conversation import texts
 from loka.bounded_contexts.dating.conversation.answers import NEXT, read_answer
 from loka.bounded_contexts.dating.conversation.cards import send_card
 from loka.bounded_contexts.dating.conversation.conductor import DatingConductor
@@ -54,7 +53,7 @@ from loka.bounded_contexts.dating.domain.store import DatingStore
 from loka.bounded_contexts.dating.domain.talk import CLOSED
 from loka.bounded_contexts.dating.domain.talk_agent import TalkAgent
 from loka.bounded_contexts.dating.domain.talk_reader import TalkReader
-from loka.bounded_contexts.dating.presentation import exact, notices
+from loka.bounded_contexts.dating.presentation import exact, notices, replies
 from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact, payer_answer
 from loka.bounded_contexts.payment.domain.contact_unlock import DATING as DATING_PURPOSE
 from loka.shared.infrastructure.conversation_log import journal
@@ -198,7 +197,7 @@ class DatingTurns:
     async def apply(self, turn: PlugTurn, desk: PlugDesk) -> TurnOutcome:
         user, lang = turn.session.user_id, turn.language
         if user is None or await self._store.refused_minor(user):
-            return await self._close(turn, desk, exact.minor(lang))
+            return await self._close(turn, desk, exact.minor(lang), voiced=False)
         if _LEAVE.search(fold(turn.text or "")) and not fold(turn.text or "").startswith(
             "comment"
         ):
@@ -228,9 +227,9 @@ class DatingTurns:
             # told he could, then nothing happened (journal of 24 Nov, 11:32).
             look = await self._look(photo, turn, member.sex)
             if look.refused:
-                return await self._close(turn, desk, look.refused)
+                return await self._close(turn, desk, look.refused, voiced=False)
             await self._keep_photo(member, photo, look)
-            updated = texts.photo_updated(turn.language)
+            updated = replies.photo_updated(turn.language)
             return await self._close(turn, desk, f"{updated} {look.advice}".strip())
         in_thread = question in (None, BACK_KEY, LIKE_KEY, REASON_KEY, TRAIT_KEY) or turn.fresh
         if in_thread:
@@ -246,12 +245,12 @@ class DatingTurns:
             look = await self._look(photo, turn, member.sex)
             if not look.refused:
                 await self._keep_photo(member, photo, look)
-            updated = f"{texts.photo_updated(turn.language)} {look.advice}".strip()
+            updated = f"{replies.photo_updated(turn.language)} {look.advice}".strip()
             return say(
                 look.refused or updated,
                 question=str(question),
                 step=FlowStep.COLLECT_CHOICE,
-                voiced=False,
+                voiced=not look.refused,
             )
         if in_talk:
             return await self._talk.apply(
@@ -274,7 +273,7 @@ class DatingTurns:
                 talk.status = CLOSED
                 await self._store.save_talk(talk)
             await self._store.withdraw(user)
-        return await self._close(turn, desk, texts.withdrawn(turn.language))
+        return await self._close(turn, desk, replies.withdrawn(turn.language))
 
     async def _read(self, member: Profile) -> Profile:
         return await self._matchmaking.read(member)
@@ -309,7 +308,7 @@ class DatingTurns:
             )
             return say(look.refused, question=PHOTO_KEY, voiced=False)
         member = await self._keep_photo(member, photo, look)
-        prefix = f"{texts.photo_updated(lang)} {look.advice}".strip()
+        prefix = f"{replies.photo_updated(lang)} {look.advice}".strip()
         return await self._propose(turn, desk, member, prefix=prefix)
 
     async def _relation(self, turn: PlugTurn, desk: PlugDesk, user: uuid.UUID) -> TurnOutcome:
@@ -322,15 +321,15 @@ class DatingTurns:
         asked = not turn.fresh and turn.session.context.get("next_question") == BACK_KEY
         answer = read_answer(turn) if asked else None
         if answer is False:
-            return await self._close(turn, desk, texts.stay_in_relation(lang))
+            return await self._close(turn, desk, replies.stay_in_relation(lang))
         if answer or _DID_NOT_WORK.search(fold(turn.text or "")):
             await self._store.back_on_market(user)
             member = await self._store.profile_of(user)
             if member is not None:
-                return await self._propose(turn, desk, member, prefix=texts.back_on_market(lang))
+                return await self._propose(turn, desk, member, prefix=replies.back_on_market(lang))
         await desk.settle(turn, step=FlowStep.COLLECT_CHOICE, question_key=BACK_KEY, context={})
         return say(
-            texts.in_relation(lang), question=BACK_KEY, step=FlowStep.COLLECT_CHOICE
+            replies.in_relation(lang), question=BACK_KEY, step=FlowStep.COLLECT_CHOICE
         )
 
     async def _close(
@@ -339,13 +338,16 @@ class DatingTurns:
         desk: PlugDesk,
         text: str,
         context: dict[str, object] | None = None,
+        *,
+        voiced: bool = True,
     ) -> TurnOutcome:
+        """Nothing pending after this answer. Said in the member's voice
+        (skill ``kora-ai-decides``); ``voiced=False`` only for exact copy — a
+        rule, an amount, a number, or a sentence a model already wrote."""
         await desk.settle(
             turn, step=FlowStep.PUBLISHED, question_key=None, context=context or {}
         )
-        # Exact copy: rewritten, « c'est noté » became « je n'ai pas encore de
-        # photo pour lui » after a member asked to see one.
-        return say(text, step=FlowStep.PUBLISHED, voiced=False)
+        return say(text, step=FlowStep.PUBLISHED, voiced=voiced)
 
     async def _register(self, turn: PlugTurn, desk: PlugDesk, user: uuid.UUID) -> TurnOutcome:
         known, lang = turn.known, turn.language
@@ -372,7 +374,7 @@ class DatingTurns:
         if isinstance(age, int) and age < ADULT_AGE:
             # Refused, not hidden: nothing about the person is kept.
             await self._store.refuse_minor(user, now=turn.now)
-            return await self._close(turn, desk, exact.minor(lang))
+            return await self._close(turn, desk, exact.minor(lang), voiced=False)
         new_photo = turn.facts.get("photo")
         look = (
             await self._look(new_photo, turn, known.get("sex"))
@@ -386,7 +388,7 @@ class DatingTurns:
         if missing:
             field = missing[0]
             prefix = refused or (
-                texts.inappropriate(lang)
+                replies.inappropriate(lang)
                 if turn.rejected.get("description") == "inappropriate"
                 else ""
             )
@@ -404,7 +406,7 @@ class DatingTurns:
         member = await self._read(member)
         member = await self._read_face(member)
         member = await self._keep_reading(member, look)
-        prefix = f"{texts.ready(lang)} {look.advice}".strip()
+        prefix = f"{replies.ready(lang)} {look.advice}".strip()
         twin = next(
             (
                 other
@@ -418,7 +420,7 @@ class DatingTurns:
             # Warned now; the team deletes both if they prove to be one person
             # (decision of 26 Nov 2026).
             journal("dating_lookalike", str(user), twin=str(twin.user_id))
-            prefix = f"{texts.looks_like_another(lang)}\n\n{prefix}"
+            prefix = f"{replies.looks_like_another(lang)}\n\n{prefix}"
         return await self._propose(turn, desk, member, prefix=prefix)
 
     async def _propose(
@@ -457,7 +459,7 @@ class DatingTurns:
             narrow = "PEU_IMPORTE" not in member.looking and bool(
                 best_candidates(anywhere, await self._store.members(), excluded=excluded)
             )
-            nobody = texts.nobody_now(
+            nobody = replies.nobody_now(
                 state, quiet, lang, seen_any=bool(excluded), narrow=narrow
             )
             text = f"{prefix}\n{nobody}".strip()
@@ -477,7 +479,7 @@ class DatingTurns:
             # Already shown and still waiting for a yes or a no: never the card
             # and the photo twice — a sticker after « tu n'as plus de
             # propositions ? » sent Serena again (reopening of 1 Dec 2026).
-            text = f"{prefix}\n{texts.yes_or_no_to(other, lang)}".strip()
+            text = f"{prefix}\n{replies.yes_or_no_to(other, lang)}".strip()
             return say(text, question=LIKE_KEY, step=FlowStep.COLLECT_CHOICE)
         await desk.settle(
             turn,
@@ -506,16 +508,16 @@ class DatingTurns:
             said=turn.text or None,
         )
         if not verdict.ok:
-            return _Look(refused=verdict.message or texts.photo_refused(verdict.reason, language))
+            return _Look(refused=verdict.message or replies.photo_refused(verdict.reason, language))
         contact = verdict.contact
         if contact is None:
             contact = await self._photos.shows_contact(photo)
         if contact:
             # The profile photo is shown before any match: no number on it either.
-            return _Look(refused=texts.photo_refused("CONTACT", language))
+            return _Look(refused=replies.photo_refused("CONTACT", language))
         advice = ""
         if verdict.advice:
-            advice = verdict.message or texts.photo_advice(language)
+            advice = verdict.message or replies.photo_advice(language)
         return _Look(advice=advice, reading=verdict.reading)
 
     async def _keep_photo(self, member: Profile, photo: str, look: _Look) -> Profile:
@@ -539,7 +541,7 @@ class DatingTurns:
     async def _standing(self, member: Profile, language: str) -> str:
         """The member's yeses: those awaiting an answer, those not followed up."""
         standing = await self._matchmaking.standing(member)
-        return texts.standing(list(standing.waiting_on), list(standing.not_followed), language)
+        return replies.standing(list(standing.waiting_on), list(standing.not_followed), language)
 
     async def _best(
         self,
@@ -564,7 +566,7 @@ class DatingTurns:
         if payer is None:
             return say(exact.pay_or_not(), question=UNLOCK_KEY)
         if payer == "":
-            return await self._close(turn, desk, texts.unlock_later())
+            return await self._close(turn, desk, replies.unlock_later())
         asked = await self._unlock.request(
             payer_user_id=member.user_id,
             target_user_id=other.user_id,
@@ -574,5 +576,5 @@ class DatingTurns:
             now=turn.now,
         )
         if not asked:
-            return say(texts.unlock_failed(), question=UNLOCK_KEY)
-        return await self._close(turn, desk, exact.unlock_sent(payer))
+            return say(replies.unlock_failed(), question=UNLOCK_KEY)
+        return await self._close(turn, desk, exact.unlock_sent(payer), voiced=False)

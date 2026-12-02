@@ -1,4 +1,6 @@
-"""What idia writes while two members ask each other questions through it."""
+"""What idia tells while two members ask each other questions through it:
+content for the voice, except another member's own words (``relayed``) and an
+amount (``plus_offer``, ``used_up``), which go out exactly."""
 
 from __future__ import annotations
 

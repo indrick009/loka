@@ -66,7 +66,7 @@ their yes or no », « ask the price of these two dishes »). The model says it.
 
 ### What stays exact, and nothing else
 
-- The **card of a person**: `texts.proposal` (first name, age, profession,
+- The **card of a person**: `presentation/exact.card` (first name, age, profession,
   city). It is data, and the member must see it unchanged.
 - A **menu, a list of dishes, of lodgings or of departures** with their
   prices, and any **amount to pay**.
@@ -78,6 +78,22 @@ their yes or no », « ask the price of these two dishes »). The model says it.
 
 Anything else that is exact must be justified in a comment, with the date
 and the reason. « It is simpler » is not a reason.
+
+## Where it lives (Rencontre, architecture v2 — the model for every domain)
+
+- `dating/application/` — the rules as commands and queries returning typed
+  results (`results.py`, `matchmaking.py`); never a sentence.
+- `dating/conversation/agent_actions.py` — the agent's tools: they call the
+  application and report facts (`a_dire`) the agent says in its own words.
+- `dating/conversation/conductor.py` — one model call per message; without
+  the model, the same tools by rules and `presentation/fallback`.
+- `dating/conversation/notice_writer.py` — what idia says on its own, written
+  by the agent from the member's situation; names and numbers checked.
+- `dating/presentation/` — `exact` (never rewritten), `notices` and `replies`
+  (content for the voice), `talk` (the talk between members), `fallback`.
+- `shared/domain/knowledge/voice.py` — register, language, style, expressions
+  and stickers, read by every agent; `ai/infrastructure/agent/base.py` —
+  how every agent is built and run.
 
 ## Rules, each paid for in production
 
