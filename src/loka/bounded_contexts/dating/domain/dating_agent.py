@@ -39,6 +39,8 @@ class DatingSituation:
     # donnée »: a short reason that follows is that no's.
     last_refused: str | None = None
     language: str = "fr"
+    # « vous » or « tu », as the member writes; ``None`` when unknown.
+    register: str | None = None
 
 
 class DatingActions(Protocol):

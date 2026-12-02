@@ -54,6 +54,9 @@ from loka.bounded_contexts.conversation.application.ports import (
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.agent_lane import (  # noqa: E501
     AgentLane,
 )
+from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.flow_rules import (  # noqa: E501
+    target_flow,
+)
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.form_lane import (  # noqa: E501
     FormLane,
 )
@@ -179,6 +182,7 @@ class AnalyseConversationMessageUseCase:
             follow_up=follow_up,
             triage=triage,
         )
+        self._plugs = dict(plugs or {})
         self._applier = TurnApplier(
             uow,
             ledger=self._ledger,
@@ -343,6 +347,9 @@ class AnalyseConversationMessageUseCase:
             )
             return await self._finish(session, message_id, reading, now=moment, text=text)
 
+        led = await self._domain_leads(session, message_id, text, now=moment)
+        if led is not None:
+            return led
         led_by_idia = self._idia is not None and self._idia.leads(session, text)
         if led_by_idia and self._idia is not None:
             led = await self._idia.answer(
@@ -491,6 +498,25 @@ class AnalyseConversationMessageUseCase:
             # than let the housing rules turn « je veux une femme sérieuse »
             # into a lodging search.
             return Reading(intent="UNKNOWN", confidence=0.0, reason="no_model_configured")
+        return None
+
+    async def _domain_leads(
+        self, session: ConversationSession, message_id: uuid.UUID, text: str, *, now: datetime
+    ) -> AnalysisReport | None:
+        """A domain whose agent leads the thread gets the message without a
+        reading model (see ``DomainTurns.leads``) — unless it opens another
+        service: « je cherche une chambre » mid-Rencontre is read as usual."""
+        for plug in self._plugs.values():
+            leads = getattr(plug, "leads", None)
+            intent = await leads(session, text) if leads is not None else None
+            if intent is None:
+                continue
+            hint = self._classifier.classify(text, pending=None)
+            other = fallback.opening_intent(text) or (hint.intent if hint else None)
+            if other is not None and target_flow(session, other) is not session.flow:
+                return None
+            reading = Reading(intent=intent, confidence=1.0, entities={})
+            return await self._finish(session, message_id, reading, now=now, text=text)
         return None
 
     async def _finish(

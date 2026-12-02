@@ -32,3 +32,6 @@ REASON_FOR = "_reason_for"
 from loka.bounded_contexts.dating.application.matchmaking import (  # noqa: E402
     REASON_SKIPS as REASON_SKIPS,
 )
+
+# When the person proposed was shown: a yes this soon after is a race (see turns).
+PROPOSED_AT = "_proposed_at"

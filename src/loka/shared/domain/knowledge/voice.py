@@ -8,7 +8,12 @@ domain adds only its own role and tools.
 
 from __future__ import annotations
 
+import re
+
 from loka.shared.domain.knowledge.speech import expressions_guide, stickers
+
+_VOUS = re.compile(r"\b(vous|votre|vos)\b", re.IGNORECASE)
+_TU = re.compile(r"\b(tu|toi|ton|ta|tes|t')", re.IGNORECASE)
 
 # Read by agents written in English.
 REGISTER = (
@@ -69,3 +74,15 @@ def voix(*, expressions: bool = True, with_stickers: bool = False) -> str:
 def voice() -> str:
     """The voice rules for an English-written agent."""
     return " ".join((REGISTER, LANGUAGE, STYLE))
+
+
+def register_of(lines: list[str]) -> str | None:
+    """« vous » or « tu » as the member writes, read from their latest line that
+    says it; ``None`` when none does. Told to the model as a fact: given the
+    rule alone, it answered « tu » to « Bonsoir idia, vous avez quelqu'un pour
+    moi ? » (check of 2 Dec 2026)."""
+    for line in reversed(lines):
+        vous, tu = bool(_VOUS.search(line)), bool(_TU.search(line))
+        if vous != tu:
+            return "vous" if vous else "tu"
+    return None

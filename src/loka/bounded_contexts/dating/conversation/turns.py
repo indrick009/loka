@@ -18,6 +18,7 @@ from loka.bounded_contexts.conversation.application.use_cases.analyse_conversati
     TurnOutcome,
 )
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import (
+    ConversationSession,
     FlowName,
     FlowStep,
 )
@@ -32,6 +33,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
     LIKE_KEY,
     MATCH_KEY,
     PLUS_KEY,
+    PROPOSED_AT,
     PROPOSED_KEY,
     REASON_FOR,
     REASON_KEY,
@@ -94,7 +96,6 @@ _NO = ("non", "no", "pas intéress", "bof", "suivant")
 PHOTO_KEY = DATING.question_key("photo")
 # When the pending proposal went out, and how soon after it an « ok » is
 # taken for an answer to the message before rather than a yes to it.
-PROPOSED_AT = "_proposed_at"
 RACE_SECONDS = 20
 
 # « montre un autre », « une autre personne », « suivant »: a pass, not a yes
@@ -201,6 +202,30 @@ class DatingTurns:
         )
         # The model conducts the member's thread (decision of 27 Nov 2026).
         self._conductor = DatingConductor(self, agent, agent_phones) if agent else None
+
+    async def leads(self, session: ConversationSession, text: str) -> str | None:
+        """The intent to apply without a reading model, when the matchmaker
+        agent leads the member's thread: one model call per message instead
+        of a reading, the agent and a rewrite (architecture v2, 2 Dec 2026).
+        ``None`` for anything else: registration, a talk, a question asked by
+        the rules, a photo."""
+        conducting = self._conductor is not None and self._conductor.conducts(
+            session.phone.e164
+        )
+        question = session.context.get("next_question")
+        if (
+            not conducting
+            or not text.strip()
+            or session.flow is not FlowName.DATING_PROFILE
+            or session.user_id is None
+            or question not in (None, LIKE_KEY, BACK_KEY, REASON_KEY)
+            or session.context.get(TALK_ID)
+        ):
+            return None
+        member = await self._store.profile_of(session.user_id)
+        if member is None or not member.photo_key or await self._store.in_relation(session.user_id):
+            return None
+        return "DATING_PROFILE"
 
     async def apply(self, turn: PlugTurn, desk: PlugDesk) -> TurnOutcome:
         user, lang = turn.session.user_id, turn.language

@@ -57,6 +57,20 @@ Avancement :
   tourne dessus. Vérifié avec un vrai appel au modèle : « tu » et « vous »
   respectés, 5 120 tokens servis par le cache. Les agents formulaire, idia et
   logement passeront sur le socle quand leur domaine sera repris.
+- ✅ 4 (2 déc.) : l'agent Rencontre pilote. `DatingTurns.leads` et
+  `_domain_leads` dans le cas d'usage : un membre inscrit (pas d'inscription en
+  cours, ni de discussion, ni de question posée par les règles) passe
+  directement à l'agent, **sans modèle de lecture ni réécriture**. Le
+  raccourci est sauté si le message ouvre un autre service. Les outils
+  (`conversation/agent_actions.py`) appellent `Matchmaking` et renvoient des
+  faits (`a_dire`) que l'agent dit avec ses mots ; la fiche part seule. La
+  langue du message et le registre (`voice.register_of`) sont donnés en fin de
+  prompt. Vérifié sur la vraie base, transaction annulée, rien envoyé :
+  fiche exacte avec photo, question posée avant de transmettre un oui, « vous »
+  et anglais respectés, « personne pour l'instant » dit honnêtement.
+  Reste en ancien chemin : la réponse à une question de trait, la discussion
+  entre membres, le paiement, le retrait par mot-clé, et le secours quand
+  l'IA tombe (étape 5).
 
 ## Avancement (29 nov. 2026)
 

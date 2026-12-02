@@ -186,6 +186,12 @@ def _situation(situation: DatingSituation) -> str:
         for line in situation.thread
     )
     answers = "\n".join(f"- {answer}" for answer in situation.answers) or "(aucune)"
+    language = "anglais" if situation.language == "en" else "français"
+    # Said last, next to the message: placed earlier, « Vous avez quelqu'un
+    # pour moi ? » was still answered « tu » (check of 2 Dec 2026).
+    register = {"vous": ", en le vouvoyant", "tu": ", en le tutoyant"}.get(
+        situation.register or "", ""
+    )
     return (
         f"Profil de {who} : {situation.profile}\n"
         f"Personne proposée, qui attend sa réponse : {situation.proposed or 'personne'}\n"
@@ -193,7 +199,7 @@ def _situation(situation: DatingSituation) -> str:
         f"Dernière personne refusée : {situation.last_refused or 'aucune'}\n"
         f"Où il en est : {situation.standing or 'rien en cours'}\n"
         f"Qui reste à lui proposer : {situation.left}\n"
-        f"Langue de la session : {situation.language}\n\n"
-        f"Derniers échanges :\n{lines or '(aucun)'}\n\n"
-        f"Nouveau message de {who} :\n{situation.message}"
+        f"\nDerniers échanges :\n{lines or '(aucun)'}\n\n"
+        f"Nouveau message de {who} :\n{situation.message}\n\n"
+        f"Ta réponse : en {language}{register}."
     )
