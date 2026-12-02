@@ -126,6 +126,11 @@ class ConversationDesk:
             and bool(session.context.get("next_question"))
         )
 
+    async def session_of(self, user_id: uuid.UUID) -> uuid.UUID | None:
+        """The conversation another user was last written to on."""
+        session = await self._sessions.latest_by_user(user_id)
+        return session.id if session is not None else None
+
     async def shown(self, user_id: uuid.UUID, key: str) -> Any:
         """A value his conversation holds, such as the person last shown to him."""
         session = await self._sessions.latest_by_user(user_id)

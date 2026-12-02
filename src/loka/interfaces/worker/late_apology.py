@@ -21,6 +21,7 @@ from sqlalchemy import func, select
 from loka.bounded_contexts.conversation.infrastructure.persistence.messaging_models import (
     InboundMessageRow,
 )
+from loka.shared.domain.knowledge.voice import LANGUE, REGISTRE
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import AISettings
 from loka.shared.infrastructure.db.engine import Database
@@ -42,10 +43,13 @@ _PROMPT = (
     "Tu es idia, une assistante WhatsApp au Cameroun, chaleureuse. Un membre t'a écrit "
     "il y a {waited} et n'a pas eu de réponse à cause d'un petit souci technique, "
     "maintenant réglé. Écris UNE courte phrase d'excuse pour l'attente, à mettre avant "
-    "ta réponse. Dans sa langue et son ton : vouvoie s'il est formel, tutoie s'il "
-    "tutoie ; le parler d'ici (« waaah mama », « mon gars », « pardon ») seulement "
-    "s'il est familier ou l'emploie. Ne dis rien de ce que contient la réponse, ne "
-    "promets rien. Réponds avec la phrase seule."
+    "ta réponse. "
+    + REGISTRE
+    + " "
+    + LANGUE
+    + " Le parler d'ici (« waaah mama », « mon gars », « pardon ») seulement s'il est "
+    "familier ou l'emploie. Ne dis rien de ce que contient la réponse, ne promets "
+    "rien. Réponds avec la phrase seule."
 )
 
 

@@ -22,7 +22,7 @@ from loka.bounded_contexts.conversation.domain.entities.conversation_session imp
     FlowName,
     FlowStep,
 )
-from loka.bounded_contexts.dating.conversation import talk_texts, texts
+from loka.bounded_contexts.dating.application.matchmaking import partner_waiting
 from loka.bounded_contexts.dating.conversation.keys import (
     MATCH_KEY,
     PENDING_RELAY,
@@ -39,6 +39,8 @@ from loka.bounded_contexts.dating.domain.store import DatingStore
 from loka.bounded_contexts.dating.domain.talk import Talk
 from loka.bounded_contexts.dating.domain.talk_agent import TalkAgent, TalkSituation
 from loka.bounded_contexts.dating.domain.talk_reader import TalkLine, TalkReader, TalkReading
+from loka.bounded_contexts.dating.presentation import exact, notices, replies
+from loka.bounded_contexts.dating.presentation import talk as talk_texts
 from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact, payer_answer
 from loka.bounded_contexts.payment.domain.contact_unlock import DATING_PLUS
 from loka.shared.infrastructure.conversation_log import journal
@@ -127,9 +129,12 @@ class DatingTalk:
         key: str = TALK_KEY,
         *,
         extra: dict[str, str] | None = None,
+        voiced: bool = True,
     ) -> TurnOutcome:
         """Answer inside the talk, the thread left on ``key``: the offer of
-        more questions waits for its answer, anything else for the next message."""
+        more questions waits for its answer, anything else for the next message.
+        Said in the member's voice; ``voiced=False`` for the talk agent's own
+        sentence and for an amount."""
         # What was not relayed is kept for « transmets-lui »; anything else
         # clears it, so an old message is never sent by a later « oui ».
         await desk.settle(
@@ -144,25 +149,11 @@ class DatingTalk:
                 **(extra or {}),
             },
         )
-        return say(text, question=key, step=FlowStep.COLLECT_CHOICE, voiced=False)
+        return say(text, question=key, step=FlowStep.COLLECT_CHOICE, voiced=voiced)
 
     async def waiting(self, member: Profile) -> Profile | None:
-        """Someone who said yes to this member, and he to them, not yet talked to.
-
-        Their talk could not open when they both said yes, because one of them
-        was already talking with someone else.
-        """
-        if await self._store.open_talk_of(member.profile_id) is not None:
-            return None
-        for partner_id in await self._store.liked_by_both(member.profile_id):
-            if await self._store.ever_talked(member.profile_id, partner_id):
-                continue
-            if await self._store.open_talk_of(partner_id) is not None:
-                continue
-            partner = await self._store.profile(partner_id)
-            if partner is not None:
-                return partner
-        return None
+        """Someone both said yes with, not yet talked to (see ``partner_waiting``)."""
+        return await partner_waiting(self._store, member)
 
     async def begin(
         self,
@@ -229,7 +220,7 @@ class DatingTalk:
                     turn, desk, talk, other, talk_texts.plus_unavailable(other)
                 )
             return await self._reply(
-                turn, desk, talk, other, talk_texts.plus_offer(other), PLUS_KEY
+                turn, desk, talk, other, talk_texts.plus_offer(other), PLUS_KEY, voiced=False
             )
         if not text:
             return await self._reply(turn, desk, talk, other, talk_texts.only_text_and_photos())
@@ -348,7 +339,7 @@ class DatingTalk:
                     turn, desk, talk, other, talk_texts.plus_unavailable(other)
                 )
             return await self._reply(
-                turn, desk, talk, other, talk_texts.plus_offer(other), PLUS_KEY
+                turn, desk, talk, other, talk_texts.plus_offer(other), PLUS_KEY, voiced=False
             )
         if move.move == "SHOW_PHOTO" and other.photo_key:
             # The photo the member was proposed, again: nothing counted.
@@ -359,7 +350,7 @@ class DatingTalk:
                 media_object_key=other.photo_key,
             )
             reply = move.reply or talk_texts.profile_photo_sent(other)
-            return await self._reply(turn, desk, talk, other, reply)
+            return await self._reply(turn, desk, talk, other, reply, voiced=False)
         if move.move == "SEND_KEPT":
             if kept is None:
                 return await self._reply(turn, desk, talk, other, talk_texts.nothing_to_send(other))
@@ -376,7 +367,7 @@ class DatingTalk:
         answer = f"{move.reply}\n{talk_texts.not_relayed(other)}"
         words = _words_for(other, text, None)[:LONGEST]
         keep = {PENDING_RELAY: words, KEPT_KEY: words} if move.keep else None
-        return await self._reply(turn, desk, talk, other, answer, extra=keep)
+        return await self._reply(turn, desk, talk, other, answer, extra=keep, voiced=False)
 
     async def _refuse_contact(
         self,
@@ -429,7 +420,9 @@ class DatingTalk:
             return await self._reply(turn, desk, talk, other, talk_texts.inappropriate())
         side = talk.side(member.profile_id)
         if side.messages_left <= 0:
-            return await self._reply(turn, desk, talk, other, talk_texts.used_up(other, "messages"))
+            return await self._reply(
+                turn, desk, talk, other, talk_texts.used_up(other, "messages"), voiced=False
+            )
         side.sent += 1
         talk.acted(member.profile_id, now=turn.now)
         await self._store.save_talk(talk)
@@ -454,7 +447,9 @@ class DatingTalk:
     ) -> TurnOutcome:
         side = talk.side(member.profile_id)
         if side.photos_left <= 0:
-            return await self._reply(turn, desk, talk, other, talk_texts.used_up(other, "photos"))
+            return await self._reply(
+                turn, desk, talk, other, talk_texts.used_up(other, "photos"), voiced=False
+            )
         if not video and self._photos is not None and await self._photos.shows_contact(media_key):
             shown = f"[photo] {media_key}"
             return await self._refuse_contact(turn, desk, member, other, talk, shown)
@@ -488,7 +483,7 @@ class DatingTalk:
         if payer is member:
             await desk.notify(
                 other.user_id,
-                texts.match_waiting(member, "fr"),
+                notices.match_waiting(member, "fr"),
                 now=turn.now,
                 steer=Steer(
                     flow=FlowName.DATING_PROFILE, step=FlowStep.PUBLISHED, question_key=None
@@ -500,10 +495,10 @@ class DatingTalk:
                 question_key=UNLOCK_KEY,
                 context={MATCH_KEY: str(other.profile_id)},
             )
-            return say(texts.match(other, turn.language), question=UNLOCK_KEY, voiced=False)
+            return say(exact.match(other, turn.language), question=UNLOCK_KEY, voiced=False)
         await desk.notify(
             other.user_id,
-            texts.match(member, "fr"),
+            exact.match(member, "fr"),
             now=turn.now, voiced=False,
             steer=Steer(
                 flow=FlowName.DATING_PROFILE,
@@ -513,7 +508,7 @@ class DatingTalk:
             ),
         )
         await desk.settle(turn, step=FlowStep.PUBLISHED, question_key=None, context={})
-        return say(texts.match_waiting(other, turn.language))
+        return say(notices.match_waiting(other, turn.language))
 
     async def _stop(
         self,
@@ -558,7 +553,7 @@ class DatingTalk:
         payer = payer_answer(turn.text, turn.session.phone.e164)
         if payer is None:
             return await self._reply(
-                turn, desk, talk, other, talk_texts.plus_offer(other), PLUS_KEY
+                turn, desk, talk, other, talk_texts.plus_offer(other), PLUS_KEY, voiced=False
             )
         if payer == "":
             return await self._reply(turn, desk, talk, other, talk_texts.plus_declined(other))
@@ -571,5 +566,5 @@ class DatingTalk:
             now=turn.now,
         )
         if not asked:
-            return await self._reply(turn, desk, talk, other, texts.unlock_failed(), PLUS_KEY)
+            return await self._reply(turn, desk, talk, other, replies.unlock_failed(), PLUS_KEY)
         return await self._reply(turn, desk, talk, other, talk_texts.plus_requested(payer))

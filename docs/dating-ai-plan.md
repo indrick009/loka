@@ -3,6 +3,110 @@
 Statut (29 nov.) : construit sur la branche `feat/dating-agent`, testé au banc, **pas en prod**.
 Ouvert : on ajoute ici toute nouvelle idée.
 
+## Architecture v2 (décidée le 2 déc. 2026)
+
+Constat du 1er déc. : l'IA avait été posée **par-dessus** l'ancienne machine.
+Trois ou quatre IA parlaient pour un seul message (lecture, agent, texte du
+domaine, réécriture). Résultat : des contradictions, des questions forcées et
+des infos redemandées. Recherche faite (Anthropic, OpenAI, Rasa CALM, CQRS) :
+**l'IA comprend et parle, le code décide de ce qui est permis et tient l'état.**
+
+```
+WhatsApp → routeur → agent Rencontre (socle IA commun + outils Rencontre)
+   commandes → dating/application (domaine pur) → résultats typés + événements
+   lectures  → vues SQL (candidats, historique, situation)
+   matching  → service entremetteuse : filtres SQL, puis classement IA
+   présentation : fiches, montants et mentions légales exacts ; secours si l'IA tombe
+événements (rappel, matin, réponse de l'autre) → le même agent écrit le message
+```
+
+Étapes (chacune vérifiée au replay avant la suivante) :
+1. **Lectures SQL** : vivier de candidats filtré en base (sexe des deux côtés,
+   déjà répondu, a dit non, match récent), historique, situation d'un membre.
+2. **Commandes** `dating/application` : chaque action renvoie un résultat
+   typé (proposé, personne ne reste et pourquoi, oui enregistré, match…),
+   jamais une phrase.
+3. **Socle d'agent commun** (`ai/.../agent/base`) : personnalité, registre,
+   langue, expressions, stickers, cache, journal d'usage, secours.
+4. **Agent Rencontre** sur le socle : un seul appel avec outils par message ;
+   plus de lecture préalable ni de réécriture pour un membre inscrit.
+5. **Présentation** : `dating/presentation/` = la fiche exacte et les
+   textes de secours, rien d'autre. `texts.py` disparaît.
+6. **Événements** : les rappels et l'envoi du matin deviennent des
+   événements que l'agent transforme en message.
+7. Puis l'inscription (agent formulaire) et la discussion entre membres.
+
+Avancement :
+- ✅ 1 (2 déc.) : vivier de candidats filtré en SQL (`DatingStore.pool`) ;
+  classement identique pour les 32 profils réels.
+- ✅ 2 (2 déc.) : `dating/application/` : `results.py` (résultats typés),
+  `matchmaking.py` (`Matchmaking` : next_for, standing, say_no, say_yes,
+  answer_trait, learn_reason, add_wishes, set_looking, withdraw, read ;
+  `ranked_for`, `pick`, `partner_waiting`). Les anciens tours délèguent déjà
+  lecture, raison, situation et partenaire en attente. Vérifié sur les
+  32 profils réels : même proposition et même situation.
+  Constat : 25 membres sur 32 n'ont plus personne à qui être présentés. Le
+  vivier est épuisé, ce n'est pas un bug du matching.
+- ✅ 3 (2 déc.) : socle commun. `shared/domain/knowledge/voice.py` est la seule
+  source pour le registre, la langue, le style, les expressions et les stickers.
+  Elle est lue par la personnalité, les agents idia, formulaire, entremetteuse et
+  discussion, et par l'excuse de retard ; avant, la règle était recopiée en 5
+  endroits. `ai/infrastructure/agent/base.py` (`build_agent`, `run_agent`) gère
+  le modèle, la clé de cache, le journal des tokens, l'usage et renvoie `None`
+  en cas d'échec, l'appelant répondant alors avec son secours. L'entremetteuse
+  tourne dessus. Vérifié avec un vrai appel au modèle : « tu » et « vous »
+  respectés, 5 120 tokens servis par le cache. Les agents formulaire, idia et
+  logement passeront sur le socle quand leur domaine sera repris.
+- ✅ 4 (2 déc.) : l'agent Rencontre pilote. `DatingTurns.leads` et
+  `_domain_leads` dans le cas d'usage : un membre inscrit (pas d'inscription en
+  cours, ni de discussion, ni de question posée par les règles) passe
+  directement à l'agent, **sans modèle de lecture ni réécriture**. Le
+  raccourci est sauté si le message ouvre un autre service. Les outils
+  (`conversation/agent_actions.py`) appellent `Matchmaking` et renvoient des
+  faits (`a_dire`) que l'agent dit avec ses mots ; la fiche part seule. La
+  langue du message et le registre (`voice.register_of`) sont donnés en fin de
+  prompt. Vérifié sur la vraie base, transaction annulée, rien envoyé :
+  fiche exacte avec photo, question posée avant de transmettre un oui, « vous »
+  et anglais respectés, « personne pour l'instant » dit honnêtement.
+  Reste en ancien chemin : la réponse à une question de trait, la discussion
+  entre membres, le paiement, le retrait par mot-clé, et le secours quand
+  l'IA tombe (étape 5).
+- ✅ 5 (2 déc.) : présentation et secours. `dating/presentation/` =
+  `exact.py` (fiche, montant, déblocage, règle photo, mineurs ; jamais
+  réécrits), `notices.py` (ce qu'idia veut dire de lui-même, écrit par la voix),
+  `fallback.py` (une phrase par résultat, français et anglais, quand l'IA ne
+  répond pas). Le conducteur suit **tout** le fil d'un membre inscrit : avec
+  l'IA, sinon avec les mêmes outils appliqués par règles et la phrase de
+  secours. L'ancienne machine à étapes est supprimée pour ce fil
+  (`turns.py` passe de 940 à 560 lignes, 10 textes figés supprimés). Les
+  questions posées avant de transmettre un oui passent par l'agent (outil
+  `answer_question`) ; par règles seulement sans IA. `texts.py` ne garde que
+  l'inscription, la discussion entre membres, la relation et la photo
+  (étape 7). Vérifié sur la vraie base, transaction annulée : avec IA, oui,
+  deux questions, oui réciproque, discussion ouverte ; sans IA, le même
+  parcours en phrases de secours.
+- ✅ 6 (2 déc.) : ce qu'idia dit de lui-même passe par l'entremetteuse
+  (`conversation/notice_writer.py`, mode `DatingAgent.write` sans outils) :
+  l'envoi du matin, les rappels, la relance après pause, et les nouvelles pour
+  un autre membre (« quelqu'un t'a dit oui », « n'a pas donné suite »). Le
+  code décide quoi dire (`presentation/notices`) ; l'agent l'écrit à partir de
+  toute la situation du membre ; la fiche part seule. Garde : chaque prénom
+  concerné et chaque chiffre doivent rester, sinon la réécriture classique dit
+  le texte (l'agent avait remplacé « Kerane n'a pas donné suite » par un
+  message sur les critères). L'envoi du matin et les rappels choisissent par
+  `Matchmaking.next_for` (l'IA entremetteuse), plus par le classement brut.
+- ✅ 7 (2 déc.) : plus de fichier de textes dans la conversation Rencontre.
+  `texts.py` et `talk_texts.py` deviennent `presentation/replies.py` et
+  `presentation/talk.py`, du contenu pour la voix. La fin d'une inscription,
+  la relation, la photo, le retrait et la discussion entre membres sont dits
+  dans le registre du membre. Restent exacts, et seulement eux : la fiche, la
+  règle des mineurs et des photos, le verdict de l'analyse photo (déjà écrit
+  par une IA), le contact après paiement, les offres avec montant, les mots
+  d'un autre membre et les phrases de l'agent de discussion. L'inscription
+  reste conduite par l'agent formulaire (déjà IA). Vérifié de bout en bout sur
+  la vraie base, transaction annulée : oui, deux questions, oui réciproque,
+  discussion ouverte, question transmise mot pour mot.
+
 ## Avancement (29 nov. 2026)
 
 - **0. Photo :** fait.

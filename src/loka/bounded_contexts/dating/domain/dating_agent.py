@@ -39,6 +39,10 @@ class DatingSituation:
     # donnée »: a short reason that follows is that no's.
     last_refused: str | None = None
     language: str = "fr"
+    # « vous » or « tu », as the member writes; ``None`` when unknown.
+    register: str | None = None
+    # The question asked before the member's yes goes on (« tu fumes ? »).
+    asked: str | None = None
 
 
 class DatingActions(Protocol):
@@ -49,6 +53,8 @@ class DatingActions(Protocol):
     ) -> dict[str, Any]: ...
 
     async def give_reason(self, reason: str) -> dict[str, Any]: ...
+
+    async def answer_question(self, value: str) -> dict[str, Any]: ...
 
     async def next_person(self) -> dict[str, Any]: ...
 
@@ -69,3 +75,8 @@ class DatingAgent(Protocol):
     async def conduct(self, situation: DatingSituation, actions: DatingActions) -> str | None:
         """The reply idia sends before what the actions add; ``None`` when the
         model could not be asked: the thread falls back to the rules."""
+
+    async def write(self, situation: DatingSituation, what: str) -> str | None:
+        """A message idia sends on its own (a proposal, a reminder, news about
+        another member): ``what`` says what to tell; the words are the
+        model's, from the member's situation. ``None`` when it cannot be asked."""

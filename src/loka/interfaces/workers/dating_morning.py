@@ -14,16 +14,14 @@ from datetime import UTC, datetime, timedelta
 from redis.asyncio import Redis
 
 from loka.bounded_contexts.conversation.application.plugs.desk import ConversationDesk
-from loka.bounded_contexts.conversation.infrastructure.composition import match_judge
+from loka.bounded_contexts.conversation.infrastructure.composition import domain_turns
 from loka.bounded_contexts.conversation.infrastructure.messaging_composition import (
     CONVERSATION_SESSION_REPOSITORY,
 )
-from loka.bounded_contexts.dating.conversation import texts
-from loka.bounded_contexts.dating.conversation.cards import send_card
-from loka.bounded_contexts.dating.conversation.matchmaker import pick
-from loka.bounded_contexts.dating.conversation.ranking import proposing, ranked_for
-from loka.bounded_contexts.dating.domain.judge import MatchJudge
+from loka.bounded_contexts.dating.application.results import Proposed
+from loka.bounded_contexts.dating.conversation.ranking import proposing
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
+from loka.bounded_contexts.dating.presentation import notices
 from loka.bounded_contexts.food.domain.menu import DOUALA
 from loka.interfaces.worker.maintenance_desk import under_maintenance
 from loka.shared.infrastructure.composition import unit_of_work
@@ -44,13 +42,14 @@ _KEEP_SECONDS = 2 * 86400
 
 
 async def propose_once(
-    database: Database, redis: Redis, *, now: datetime, judge: MatchJudge | None = None
+    database: Database, redis: Redis, settings: Settings, *, now: datetime
 ) -> int:
     local = now.astimezone(DOUALA)
     if local.hour != HOUR or await under_maintenance(redis):
         return 0
     sent = 0
     async with unit_of_work(database) as uow:
+        turns = domain_turns(uow, settings)["dating"]
         store = SqlAlchemyDatingStore(uow.session)
         desk = ConversationDesk(uow, uow.repository(CONVERSATION_SESSION_REPOSITORY))
         wrote = await store.last_wrote()
@@ -67,17 +66,20 @@ async def propose_once(
                 continue
             if await desk.busy(member.user_id, now=now):
                 continue
-            ranked = await ranked_for(store, member, now=now)
+            # The matchmaker chooses, as in the conversation (``Matchmaking``).
+            result = await turns.matchmaking.next_for(member, now=now)
             await redis.set(key, "1", ex=_KEEP_SECONDS)
-            if not ranked:
+            if not isinstance(result, Proposed):
                 continue
-            # The matchmaker chooses, as in the conversation (see ``matchmaker``).
-            other, _, why = await pick(store, judge, member, ranked, await store.refusals())
-            # Said in the member's voice, then the card exactly.
-            said = f"{texts.morning_hello()} {texts.proposal(other, 'fr')}"
-            await desk.notify(member.user_id, said, now=now)
-            if await send_card(desk, member.user_id, other, now=now, steer=proposing(other)):
-                journal("dating_morning", str(member.user_id), other=other.first_name, why=why)
+            other = result.person
+            # Written by the agent from the member's situation, the card after it.
+            what = f"{notices.morning_hello()} {notices.proposal(other, 'fr')}"
+            if await turns.writer.tell(
+                desk, member, what, now=now, card=other, steer=proposing(other)
+            ):
+                journal(
+                    "dating_morning", str(member.user_id), other=other.first_name, why=result.why
+                )
                 sent += 1
         await uow.commit()
     return sent
@@ -85,10 +87,9 @@ async def propose_once(
 
 async def propose_forever(database: Database, settings: Settings) -> None:
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
-    judge = match_judge(settings)
     while True:
         try:
-            await propose_once(database, redis, now=datetime.now(UTC), judge=judge)
+            await propose_once(database, redis, settings, now=datetime.now(UTC))
         except Exception as exc:  # the next sweep tries again
             _logger.warning("dating_morning_failed", error=type(exc).__name__)
         await asyncio.sleep(SWEEP_EVERY_SECONDS)

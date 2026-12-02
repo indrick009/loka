@@ -255,6 +255,39 @@ class SqlAlchemyDatingStore:
         ).scalars()
         return [_profile(row) for row in rows]
 
+    async def pool(self, member: Profile, *, matched_since: datetime) -> list[Profile]:
+        """One query instead of every profile loaded and filtered in Python
+        (architecture v2, 2 Dec 2026)."""
+        other = DatingProfileRow
+        answered = select(DatingAnswerRow.id).where(
+            DatingAnswerRow.from_profile == member.profile_id,
+            DatingAnswerRow.to_profile == other.id,
+        )
+        refused_me = select(DatingAnswerRow.id).where(
+            DatingAnswerRow.from_profile == other.id,
+            DatingAnswerRow.to_profile == member.profile_id,
+            DatingAnswerRow.liked.is_(False),
+        )
+        matched = select(DatingTalkRow.id).where(
+            DatingTalkRow.status == MATCHED,
+            DatingTalkRow.created_at >= matched_since,
+            or_(DatingTalkRow.first_profile == other.id, DatingTalkRow.second_profile == other.id),
+        )
+        rows = (
+            await self._session.execute(
+                select(other).where(
+                    other.status == ACTIVE,
+                    other.photo_key != "",
+                    other.id != member.profile_id,
+                    other.sex == member.sought_sex,
+                    ~answered.exists(),
+                    ~refused_me.exists(),
+                    ~matched.exists(),
+                )
+            )
+        ).scalars()
+        return [_profile(row) for row in rows]
+
     async def answered(self, profile_id: uuid.UUID) -> set[str]:
         rows = await self._session.execute(
             select(DatingAnswerRow.to_profile).where(DatingAnswerRow.from_profile == profile_id)

@@ -29,4 +29,9 @@ TALK_ID = "_talk"
 REASON_KEY = DATING.question_key("reason")
 REASON_FOR = "_reason_for"
 # How many times the member let the question go: after two, it is not asked.
-REASON_SKIPS = "_reason_skips"
+from loka.bounded_contexts.dating.application.matchmaking import (  # noqa: E402
+    REASON_SKIPS as REASON_SKIPS,
+)
+
+# When the person proposed was shown: a yes this soon after is a race (see turns).
+PROPOSED_AT = "_proposed_at"

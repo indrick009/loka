@@ -62,6 +62,13 @@ class DatingStore(Protocol):
 
     async def members(self) -> list[Profile]: ...
 
+    async def pool(self, member: Profile, *, matched_since: datetime) -> list[Profile]:
+        """Who the member may still be shown, filtered in the database: the
+        other sex, a photo, not answered by the member, not one who said no to
+        them, nobody matched since ``matched_since``. Place and wishes are
+        then scored by the matching."""
+        ...
+
     async def answered(self, profile_id: uuid.UUID) -> set[str]:
         """Profiles this member already said yes or no to."""
 

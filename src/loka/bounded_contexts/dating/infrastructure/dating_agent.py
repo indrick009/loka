@@ -8,26 +8,19 @@ cache serves it again; the situation comes after. Any failure answers ``None``.
 from __future__ import annotations
 
 import asyncio
-import time
 from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.usage import UsageLimits
 
-from loka.bounded_contexts.ai.infrastructure.agent.models import cached, openrouter_model
+from loka.bounded_contexts.ai.infrastructure.agent.base import build_agent, run_agent
 from loka.bounded_contexts.dating.domain.dating_agent import DatingActions, DatingSituation
 from loka.bounded_contexts.dating.domain.profile import LOOKING
 from loka.shared.domain.knowledge.how_idia_works import GUIDE
-from loka.shared.domain.knowledge.speech import expressions_guide, stickers
+from loka.shared.domain.knowledge.voice import voix
 from loka.shared.domain.pricing import DATING_UNLOCK_SHOWN
 from loka.shared.infrastructure.ai_usage import RecordUsage
 from loka.shared.infrastructure.config.settings import AISettings
-from loka.shared.infrastructure.logging import get_logger
-
-_logger = get_logger(__name__)
-# A turn is a few tool calls and the reply; more is a loop.
-_LIMITS = UsageLimits(request_limit=6)
 
 _RULES = (
     "Tu es idia, une assistante WhatsApp au Cameroun, chaleureuse, en phrases courtes. "
@@ -42,10 +35,14 @@ _RULES = (
     "(« je veux une belle femme ») n'est ni un oui ni un non. reason = pourquoi, s'il "
     "le dit, en quelques mots ; sinon null (« elle ne me plaît pas », une demande ou "
     "une question ne sont pas des raisons).\n"
+    "- answer_question : il répond à la question posée avant de transmettre son oui "
+    "(« Question posée » dans la situation) ; value = sa réponse, en ses mots. Un autre "
+    "sujet (« rencontre », une question) n'est pas une réponse : réponds-y et redemande.\n"
     "- give_reason : il explique pourquoi il a dit non à la dernière personne refusée ; "
     "un mot court juste après un non (« le physique ») est la raison de ce non-là.\n"
     "- next_person : il veut voir quelqu'un et personne n'attend sa réponse, ou après "
-    "un non, une raison ou un nouveau critère.\n"
+    "un non, une raison ou un nouveau critère. C'est l'entremetteuse qui décide qui est "
+    "compatible : ne refuse jamais de chercher, n'écarte jamais quelqu'un toi-même.\n"
     "- show_photo : il veut revoir la photo de la personne proposée.\n"
     "- add_wishes : ce qu'il veut ou ne veut pas chez l'autre (physique, teint, âge, "
     "caractère, religion, ville…) ; un âge seul est un minimum. Une ville précise "
@@ -67,10 +64,7 @@ _RULES = (
     "l'instant. Une question ou une remarque : réponds sans outil, "
     "d'après la situation, sans rien inventer sur personne ; s'il y a une personne "
     "proposée, rappelle doucement qu'elle attend un oui ou un non.\n"
-    "Ta réponse : une à trois phrases, dans la langue de son DERNIER message (anglais s'il "
-    "écrit en anglais, même si la session est en français). "
-    "Parle comme il te parle : vouvoie s'il vouvoie, tutoie s'il tutoie ; le parler "
-    "d'ici seulement s'il l'emploie lui-même. Jamais de numéro ni de description de "
+    "Ta réponse : une à trois phrases. Jamais de numéro ni de description de "
     "quelqu'un d'autre, jamais le teint ni l'âge apparent de personne. Ne répète pas "
     "une phrase que tu viens de dire. Quand personne ne reste à proposer, dis-le avec "
     "tes mots, explique pourquoi si tu le sais (âge cherché, ville) et propose "
@@ -82,20 +76,23 @@ _RULES = (
 )
 
 
+_WRITES_FIRST = (
+    "ICI, IDIA ÉCRIT DE LUI-MÊME : le membre n'a rien écrit de nouveau. Tu n'as aucun "
+    "outil. Écris le message demandé (« Ce qu'idia doit lui dire maintenant ») et RIEN "
+    "d'autre : tout ce qu'il dit, avec tes mots, chaque prénom et chaque chiffre "
+    "gardés, une à trois phrases ; ne parle pas d'autre chose (ses critères, d'autres "
+    "personnes). La « Personne proposée » de la situation est celle qu'idia lui "
+    "présente maintenant, pas quelqu'un qui attend. "
+    "Ne réagis à rien, ne répète pas une phrase déjà envoyée, n'invente rien. Si une "
+    "fiche de personne suit, ne la recopie pas : annonce-la. Les règles d'outils "
+    "ci-dessous ne s'appliquent pas ici."
+)
+
+
 def _instructions() -> str:
-    parts = [_RULES, f"Comment marche idia Rencontre : {GUIDE['Rencontre']}"]
-    guide = expressions_guide()
-    if guide:
-        parts.append(
-            "Le parler d'ici (un guide, pas une liste : c'est le contexte qui décide) :\n"
-            + guide
-        )
-    known = stickers()
-    if known:
-        parts.append(
-            "Stickers (id : quand) :\n" + "\n".join(f"{k} : {v}" for k, v in known.items())
-        )
-    return "\n\n".join(parts)
+    return "\n\n".join(
+        (_RULES, f"Comment marche idia Rencontre : {GUIDE['Rencontre']}", voix(with_stickers=True))
+    )
 
 
 @dataclass(slots=True)
@@ -111,35 +108,44 @@ class PydanticDatingAgent:
     def __init__(self, settings: AISettings, record: RecordUsage | None = None) -> None:
         self._settings = settings
         self._record = record
-        self._agent: Agent[_Deps, str] = Agent(
-            openrouter_model(settings),
-            model_settings=cached("dating"),
-            deps_type=_Deps,
-            output_type=str,
-            instructions=_instructions(),
-            retries=1,
+        self._agent: Agent[_Deps, str] = build_agent(
+            settings, name="dating", instructions=_instructions(), deps_type=_Deps, output_type=str
         )
         _register(self._agent)
+        # The same voice and knowledge, no tools: idia writes first.
+        self._writer: Agent[None, str] = build_agent(
+            settings,
+            name="dating-notice",
+            instructions=f"{_WRITES_FIRST}\n\n{_instructions()}",
+            deps_type=type(None),
+            output_type=str,
+        )
+
+    async def write(self, situation: DatingSituation, what: str) -> str | None:
+        run = await run_agent(
+            self._writer,
+            f"{_situation(situation)}\n\nCe qu'idia doit lui dire maintenant : {what}",
+            deps=None,
+            name="dating-notice",
+            model=self._settings.default_model,
+            record=self._record,
+        )
+        if run is None:
+            return None
+        return " ".join(str(run.output).split()) or None
 
     async def conduct(self, situation: DatingSituation, actions: DatingActions) -> str | None:
-        started = time.monotonic()
-        try:
-            result = await self._agent.run(
-                _situation(situation), deps=_Deps(actions), usage_limits=_LIMITS
-            )
-        except Exception as exc:  # any failure falls back to the rules
-            _logger.warning("dating_agent_failed", error=type(exc).__name__, detail=str(exc)[:200])
+        run = await run_agent(
+            self._agent,
+            _situation(situation),
+            deps=_Deps(actions),
+            name="dating",
+            model=self._settings.default_model,
+            record=self._record,
+        )
+        if run is None:
             return None
-        if self._record is not None:
-            usage = result.usage()
-            await self._record(
-                "dating_agent",
-                self._settings.default_model,
-                usage.input_tokens or 0,
-                usage.output_tokens or 0,
-                int((time.monotonic() - started) * 1000),
-            )
-        return " ".join(str(result.output).split()) or None
+        return " ".join(str(run.output).split()) or None
 
 
 def _register(agent: Agent[_Deps, str]) -> None:
@@ -156,6 +162,12 @@ def _register(agent: Agent[_Deps, str]) -> None:
         """
         async with ctx.deps.lock:
             return await ctx.deps.actions.answer_proposal(liked, member_words, reason)
+
+    @agent.tool
+    async def answer_question(ctx: RunContext[_Deps], value: str) -> dict[str, Any]:
+        """His answer to the question asked before his yes goes on, in his words."""
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.answer_question(value)
 
     @agent.tool
     async def give_reason(ctx: RunContext[_Deps], reason: str) -> dict[str, Any]:
@@ -218,6 +230,17 @@ def _situation(situation: DatingSituation) -> str:
         for line in situation.thread
     )
     answers = "\n".join(f"- {answer}" for answer in situation.answers) or "(aucune)"
+    language = "anglais" if situation.language == "en" else "français"
+    asked = (
+        f"Question posée avant de transmettre son oui : {situation.asked}\n"
+        if situation.asked
+        else ""
+    )
+    # Said last, next to the message: placed earlier, « Vous avez quelqu'un
+    # pour moi ? » was still answered « tu » (check of 2 Dec 2026).
+    register = {"vous": ", en le vouvoyant", "tu": ", en le tutoyant"}.get(
+        situation.register or "", ""
+    )
     return (
         f"Profil de {who} : {situation.profile}\n"
         f"Personne proposée, qui attend sa réponse : {situation.proposed or 'personne'}\n"
@@ -225,7 +248,8 @@ def _situation(situation: DatingSituation) -> str:
         f"Dernière personne refusée : {situation.last_refused or 'aucune'}\n"
         f"Où il en est : {situation.standing or 'rien en cours'}\n"
         f"Qui reste à lui proposer : {situation.left}\n"
-        f"Langue de la session : {situation.language}\n\n"
-        f"Derniers échanges :\n{lines or '(aucun)'}\n\n"
-        f"Nouveau message de {who} :\n{situation.message}"
+        f"{asked}"
+        f"\nDerniers échanges :\n{lines or '(aucun)'}\n\n"
+        f"Nouveau message de {who} :\n{situation.message or '(aucun : idia écrit de lui-même)'}\n\n"
+        f"Ta réponse : en {language}{register}."
     )

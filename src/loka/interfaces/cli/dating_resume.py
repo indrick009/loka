@@ -33,6 +33,7 @@ from sqlalchemy import select
 from loka.bounded_contexts.conversation.application.plugs.desk import ConversationDesk
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import FlowName
 from loka.bounded_contexts.conversation.infrastructure.composition import (
+    domain_turns,
     match_judge,
     photo_judge,
 )
@@ -42,16 +43,14 @@ from loka.bounded_contexts.conversation.infrastructure.messaging_composition imp
 from loka.bounded_contexts.conversation.infrastructure.persistence.messaging_models import (
     ConversationSessionRow,
 )
-from loka.bounded_contexts.dating.conversation import texts
-from loka.bounded_contexts.dating.conversation.cards import send_card
+from loka.bounded_contexts.dating.application.matchmaking import pick, ranked_for
 from loka.bounded_contexts.dating.conversation.keys import (
     LIKE_KEY,
     PROPOSED_KEY,
     TALK_KEY,
     UNLOCK_KEY,
 )
-from loka.bounded_contexts.dating.conversation.matchmaker import pick
-from loka.bounded_contexts.dating.conversation.ranking import proposing, ranked_for
+from loka.bounded_contexts.dating.conversation.ranking import proposing
 from loka.bounded_contexts.dating.conversation.spec import DATING
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.infrastructure.models import (
@@ -59,6 +58,7 @@ from loka.bounded_contexts.dating.infrastructure.models import (
     DatingProfileRow,
 )
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
+from loka.bounded_contexts.dating.presentation import exact, notices
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import Settings, get_settings
 from loka.shared.infrastructure.conversation_log import journal
@@ -89,6 +89,7 @@ class Step:
     card: Profile | None = None
     why: str = ""
     exact: str = ""
+    member: Profile | None = None
 
 
 # --- read: what the old engine never stored ---------------------------------
@@ -239,7 +240,7 @@ async def _step_of(
         line = f"Ton match avec {proposed.first_name} t'attend toujours 💛"
         return Step(
             user_id, phone, f"déblocage: {proposed.first_name}", [line],
-            exact=texts.match(proposed, "fr"),
+            exact=exact.match(proposed, "fr"), member=member,
         )
     if await store.in_relation(user_id) or await store.matched_since(
         member.profile_id, now - MATCH_QUIET
@@ -254,11 +255,11 @@ async def _step_of(
             f"Ta discussion avec {other.first_name} est toujours ouverte : écris-lui ici "
             "quand tu veux, je lui transmets."
         )
-        return Step(user_id, phone, f"discussion: {other.first_name}", [line])
+        return Step(user_id, phone, f"discussion: {other.first_name}", [line], member=member)
     if proposed is not None and question == LIKE_KEY and member.could_meet(proposed):
         return Step(
             user_id, phone, f"oui/non dû: {proposed.first_name}",
-            [texts.still_awaits(proposed)],
+            [notices.still_awaits(proposed)], member=member,
         )
     if dating and question == TALK_KEY:
         return None
@@ -266,24 +267,32 @@ async def _step_of(
     if not ranked:
         return None
     other, _, why = await pick(store, judge, member, ranked, refusals)
-    said = f"{texts.morning_hello()} {texts.proposal(other, 'fr')}"
-    return Step(user_id, phone, "nouvelle proposition", [said], card=other, why=why)
+    said = f"{notices.morning_hello()} {notices.proposal(other, 'fr')}"
+    return Step(
+        user_id, phone, "nouvelle proposition", [said], card=other, why=why, member=member
+    )
 
 
-async def send(database: Database, steps: list[Step], now: datetime) -> int:
+async def send(settings: Settings, database: Database, steps: list[Step], now: datetime) -> int:
     sent = 0
     async with unit_of_work(database) as uow:
         desk = ConversationDesk(uow, uow.repository(CONVERSATION_SESSION_REPOSITORY))
+        writer = domain_turns(uow, settings)["dating"].writer
         for step in steps:
-            for line in step.lines:
-                await desk.notify(step.user_id, line, now=now, voiced=True)
+            if step.member is not None:
+                # Written by the agent from the member's situation (step 6).
+                await writer.tell(
+                    desk, step.member, " ".join(step.lines), now=now, card=step.card,
+                    steer=proposing(step.card) if step.card is not None else None,
+                )
+            else:
+                for line in step.lines:
+                    await desk.notify(step.user_id, line, now=now)
             if step.exact:
                 await desk.notify(
                     step.user_id, step.exact, now=now, delay_seconds=CARD_DELAY_SECONDS,
                     voiced=False,
                 )
-            if step.card is not None:
-                await send_card(desk, step.user_id, step.card, now=now, steer=proposing(step.card))
             journal(
                 "dating_resume", step.phone, where=step.where,
                 other=step.card.first_name if step.card else None,
@@ -312,7 +321,7 @@ async def main() -> None:
         print(f"{step.phone} | {step.where} | {' / '.join(step.lines)}{card}")
     print(f"{len(steps)} members")
     if args.action == "send":
-        print(f"sent: {await send(database, steps, now)}")
+        print(f"sent: {await send(settings, database, steps, now)}")
 
 
 if __name__ == "__main__":
