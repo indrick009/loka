@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from loka.bounded_contexts.services.domain.catalogue import Service
 from loka.bounded_contexts.services.domain.design import (
+    CANCELLED,
     DELIVERED,
     DesignRequest,
     Earning,
@@ -84,7 +85,7 @@ class SqlAlchemyServicesStore:
                 select(DesignRequestRow)
                 .where(
                     DesignRequestRow.client_user_id == client_user_id,
-                    DesignRequestRow.status != DELIVERED,
+                    DesignRequestRow.status.not_in((DELIVERED, CANCELLED)),
                 )
                 .order_by(DesignRequestRow.created_at.desc())
                 .limit(1)
@@ -107,6 +108,7 @@ class SqlAlchemyServicesStore:
             request.chosen_id,
             request.paid_at,
         )
+        row.payer_phone, row.attachments = request.payer_phone, list(request.attachments)
         known = set(
             (
                 await self._session.execute(
@@ -168,6 +170,8 @@ class SqlAlchemyServicesStore:
             created_at=row.created_at,
             paid_at=row.paid_at,
             chosen_id=row.chosen_id,
+            payer_phone=row.payer_phone,
+            attachments=list(row.attachments or ()),
             proposals=[
                 Proposal(p.id, p.provider_id, p.original_key, p.preview_key, p.received_at)
                 for p in proposals

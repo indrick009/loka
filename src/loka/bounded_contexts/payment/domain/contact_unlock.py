@@ -22,6 +22,9 @@ FOUND = "FOUND"
 # Not a contact: 10 more messages and 5 more photos relayed by idia in a Dating
 # talk, bought by a member who used his own. ``subject_id`` is the talk.
 DATING_PLUS = "DATING_PLUS"
+# Not a contact: a « Prestation de service » paid upfront (a design request);
+# ``subject_id`` is the request, the amount is the service's (4 Dec 2026).
+SERVICE = "SERVICE"
 
 
 def fee_for(purpose: str) -> int:
@@ -55,6 +58,7 @@ class ContactUnlock:
         payer_phone: str,
         payment_reference: str,
         now: datetime,
+        amount_xaf: int | None = None,
     ) -> ContactUnlock:
         return cls(
             unlock_id=uuid.uuid4(),
@@ -62,7 +66,7 @@ class ContactUnlock:
             target_user_id=target_user_id,
             purpose=purpose,
             subject_id=subject_id,
-            amount_xaf=fee_for(purpose),
+            amount_xaf=amount_xaf if amount_xaf is not None else fee_for(purpose),
             payer_phone=payer_phone,
             payment_reference=payment_reference,
             created_at=now,

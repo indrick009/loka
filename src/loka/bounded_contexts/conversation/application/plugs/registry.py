@@ -18,8 +18,9 @@ from loka.bounded_contexts.housing.conversation.facts import (
 from loka.bounded_contexts.housing.conversation.facts import (
     SUPPORTED_INTENTS as HOUSING_INTENTS,
 )
+from loka.bounded_contexts.services.conversation.spec import SERVICES
 
-SPECS: tuple[DomainSpec, ...] = (FOOD, DATING, FOUND, BOOKING)
+SPECS: tuple[DomainSpec, ...] = (FOOD, DATING, FOUND, BOOKING, SERVICES)
 
 _BY_FLOW = {flow: spec for spec in SPECS for flow in spec.flows}
 

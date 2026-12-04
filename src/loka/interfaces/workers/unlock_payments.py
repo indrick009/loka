@@ -20,9 +20,17 @@ from loka.bounded_contexts.conversation.infrastructure.messaging_composition imp
 )
 from loka.bounded_contexts.dating.domain.talk import MESSAGES_PER_PACK, PHOTOS_PER_PACK
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
-from loka.bounded_contexts.payment.domain.contact_unlock import DATING, DATING_PLUS, FAILED, PAID
+from loka.bounded_contexts.payment.domain.contact_unlock import (
+    DATING,
+    DATING_PLUS,
+    FAILED,
+    PAID,
+    SERVICE,
+)
 from loka.bounded_contexts.payment.infrastructure.mobile_money import MobileMoneyPayments
 from loka.bounded_contexts.payment.infrastructure.unlock_store import SqlAlchemyUnlockStore
+from loka.bounded_contexts.services.application.payment import payment_failed, payment_settled
+from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
 from loka.shared.infrastructure.composition import payment_gateway, unit_of_work
 from loka.shared.infrastructure.config.settings import Settings
 from loka.shared.infrastructure.db.engine import Database
@@ -56,11 +64,19 @@ async def settle_once(database: Database, settings: Settings) -> None:
         sessions = uow.repository(CONVERSATION_SESSION_REPOSITORY)
         desk = ConversationDesk(uow, sessions)
         dating = SqlAlchemyDatingStore(uow.session)
+        services = SqlAlchemyServicesStore(uow.session)
         for unlock in await store.pending():
             status = await payments.status(unlock.payment_reference)
             if status in ("FAILED", "EXPIRED"):
                 unlock.status = FAILED
                 await store.save(unlock)
+                if unlock.purpose == SERVICE:
+                    # A « Prestation de service »: the request says what to do,
+                    # the voice says it (decision of 4 Dec 2026).
+                    told = await payment_failed(services, unlock.subject_id)
+                    if told:
+                        await desk.notify(unlock.payer_user_id, told, now=now)
+                    continue
                 await desk.notify(
                     unlock.payer_user_id,
                     "Le paiement n'a pas abouti. Réponds PAYER pour réessayer.",
@@ -71,6 +87,11 @@ async def settle_once(database: Database, settings: Settings) -> None:
                 continue
             unlock.status = PAID
             await store.save(unlock)
+            if unlock.purpose == SERVICE:
+                told = await payment_settled(services, unlock.subject_id, now=now)
+                if told:
+                    await desk.notify(unlock.payer_user_id, told, now=now)
+                continue
             if unlock.purpose == DATING_PLUS:
                 payer = await dating.profile_of(unlock.payer_user_id)
                 talk = await dating.talk(unlock.subject_id)

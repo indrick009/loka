@@ -27,6 +27,9 @@ BRIEFING = "BRIEFING"
 AWAITING_PAYMENT = "AWAITING_PAYMENT"
 OPEN = "OPEN"
 DELIVERED = "DELIVERED"
+CANCELLED = "CANCELLED"
+# Photos the client sends with the brief (the photo to restore…), at most.
+MAX_ATTACHMENTS = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +65,9 @@ class DesignRequest:
     created_at: datetime
     paid_at: datetime | None = None
     chosen_id: uuid.UUID | None = None
+    # The number the payment was asked on, once it was.
+    payer_phone: str | None = None
+    attachments: list[str] = field(default_factory=list)
     proposals: list[Proposal] = field(default_factory=list)
 
     @classmethod
@@ -89,6 +95,26 @@ class DesignRequest:
         if self.status not in (BRIEFING, AWAITING_PAYMENT):
             raise InvalidStateTransition("the brief is closed once paid")
         self.brief = " ".join(brief.split())
+
+    def attach(self, media_key: str) -> None:
+        """A photo for the designers, sent while the need is written."""
+        if self.status not in (BRIEFING, AWAITING_PAYMENT):
+            raise InvalidStateTransition("the brief is closed once paid")
+        if len(self.attachments) >= MAX_ATTACHMENTS:
+            raise DomainError("too many photos", context={"max": MAX_ATTACHMENTS})
+        if media_key not in self.attachments:
+            self.attachments.append(media_key)
+
+    def payment_requested(self, phone: str) -> None:
+        if self.status != AWAITING_PAYMENT:
+            raise InvalidStateTransition("the price was not given", context={"status": self.status})
+        self.payer_phone = phone
+
+    def cancel(self) -> None:
+        """Given up before paying; once paid, providers are already at work."""
+        if self.status not in (BRIEFING, AWAITING_PAYMENT):
+            raise InvalidStateTransition("paid requests are not cancelled")
+        self.status = CANCELLED
 
     def ask_payment(self) -> None:
         if self.status != BRIEFING:

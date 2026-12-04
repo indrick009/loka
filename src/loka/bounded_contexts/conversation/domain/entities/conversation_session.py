@@ -46,6 +46,8 @@ class FlowName(StrEnum):
     FOUND_DECLARE = "FOUND_DECLARE"
     FOUND_CLAIM = "FOUND_CLAIM"
     BOOKING_TRIP = "BOOKING_TRIP"
+    # « Prestation de service »: a design request, led by its agent.
+    SERVICE_REQUEST = "SERVICE_REQUEST"
 
 
 class FlowStep(StrEnum):

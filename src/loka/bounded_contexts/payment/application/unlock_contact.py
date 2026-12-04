@@ -57,13 +57,18 @@ class UnlockContact:
         subject_id: uuid.UUID,
         payer_phone: str,
         now: datetime,
+        amount_xaf: int | None = None,
+        label: str | None = None,
     ) -> bool:
+        """``amount_xaf`` and ``label`` for a purpose priced elsewhere (a service)."""
         unlock_id = uuid.uuid4()
+        amount = amount_xaf if amount_xaf is not None else fee_for(purpose)
         reference = await self._payments.request(
             reservation_id=unlock_id,
-            amount_xaf=fee_for(purpose),
+            amount_xaf=amount,
             payer_phone=payer_phone,
-            label=(
+            label=label
+            or (
                 "idia - questions supplementaires"
                 if purpose == DATING_PLUS
                 else f"idia - mise en relation {purpose.lower()}"
@@ -79,6 +84,7 @@ class UnlockContact:
             payer_phone=payer_phone,
             payment_reference=reference,
             now=now,
+            amount_xaf=amount,
         )
         unlock.unlock_id = unlock_id
         await self._store.save(unlock)

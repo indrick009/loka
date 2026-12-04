@@ -52,6 +52,8 @@ def upgrade() -> None:
         sa.Column("status", sa.String(20), nullable=False),
         sa.Column("price_xaf", sa.Integer(), nullable=False),
         sa.Column("chosen_id", _UUID, nullable=True),
+        sa.Column("payer_phone", sa.String(20), nullable=True),
+        sa.Column("attachments", postgresql.JSONB(), nullable=False, server_default="[]"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("paid_at", sa.DateTime(timezone=True), nullable=True),
     )

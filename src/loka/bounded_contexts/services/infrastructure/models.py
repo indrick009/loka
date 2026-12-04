@@ -48,6 +48,8 @@ class DesignRequestRow(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False)
     price_xaf: Mapped[int] = mapped_column(Integer, nullable=False)
     chosen_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
+    payer_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    attachments: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

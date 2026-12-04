@@ -88,6 +88,10 @@ from loka.bounded_contexts.housing.infrastructure.composition import LANDLORD_DI
 from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact
 from loka.bounded_contexts.payment.infrastructure.mobile_money import MobileMoneyPayments
 from loka.bounded_contexts.payment.infrastructure.unlock_store import SqlAlchemyUnlockStore
+from loka.bounded_contexts.services.conversation.turns import ServiceTurns
+from loka.bounded_contexts.services.domain.service_agent import ServiceLine
+from loka.bounded_contexts.services.infrastructure.service_agent import PydanticServiceAgent
+from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
 from loka.shared.application.context import current_context
 from loka.shared.application.unit_of_work import UnitOfWork
 from loka.shared.infrastructure.ai_usage import RecordUsage
@@ -348,6 +352,16 @@ def dating_agent(
     return PydanticDatingAgent(settings.ai, record)
 
 
+def service_agent(
+    settings: Settings, record: RecordUsage | None = None
+) -> PydanticServiceAgent | None:
+    """The model that leads a « Prestation de service » request; ``None`` when
+    no model may be called (the turns then fall back to their rules)."""
+    if not settings.ai.pipeline_enabled or not settings.ai.api_key.get_secret_value():
+        return None
+    return PydanticServiceAgent(settings.ai, record)
+
+
 def _agent_phones(switch: str) -> frozenset[str] | None:
     """``test``: only the numbers in ``<switch>_PHONES``; ``on``: everyone."""
     if os.environ.get(switch, "off").strip() == "on":
@@ -392,6 +406,12 @@ def domain_turns(uow: SqlAlchemyUnitOfWork, settings: Settings) -> dict[str, Any
             TalkLine("member" if line.speaker == "user" else "idia", line.text) for line in lines
         ]
 
+    async def service_thread(session_id: uuid.UUID) -> list[ServiceLine]:
+        lines = await exchanges.recent(session_id, limit=8)
+        return [
+            ServiceLine("member" if line.speaker == "user" else "idia", line.text) for line in lines
+        ]
+
     return {
         "food": FoodTurns(
             SqlAlchemyFoodStore(uow.session),
@@ -413,6 +433,12 @@ def domain_turns(uow: SqlAlchemyUnitOfWork, settings: Settings) -> dict[str, Any
             agent_phones=_agent_phones("DATING__AGENT"),
         ),
         "found": FoundTurns(SqlAlchemyFoundStore(uow.session), unlock=unlock),
+        "services": ServiceTurns(
+            SqlAlchemyServicesStore(uow.session),
+            unlock=unlock,
+            agent=service_agent(settings, record),
+            thread_of=service_thread,
+        ),
         "booking": BookingTurns(
             SqlAlchemyBookingStore(uow.session),
             payments=MobileMoneyPayments(payment_gateway(settings)),
