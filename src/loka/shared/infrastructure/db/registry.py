@@ -71,6 +71,13 @@ from loka.bounded_contexts.reviews_complaints.infrastructure.persistence.models 
     ProviderReviewRow,
     ProviderStandingRow,
 )
+from loka.bounded_contexts.services.infrastructure.models import (
+    DesignProposalRow,
+    DesignRequestRow,
+    ProviderEarningRow,
+    ServiceProviderRow,
+    ServiceRow,
+)
 from loka.shared.infrastructure.db.audit import AuditLog
 from loka.shared.infrastructure.db.base import Base
 from loka.shared.infrastructure.db.idempotency import IdempotencyKey, WebhookReplayGuard
@@ -93,6 +100,8 @@ __all__ = [
     "DatingProfileRow",
     "DatingTalkRow",
     "DecisionShadowRow",
+    "DesignProposalRow",
+    "DesignRequestRow",
     "FoodDailyMenuRow",
     "FoodRequestRow",
     "FoodRestaurantRow",
@@ -111,6 +120,7 @@ __all__ = [
     "PropertyMediaRow",
     "PropertyRow",
     "ProviderComplaintRow",
+    "ProviderEarningRow",
     "ProviderReviewRow",
     "ProviderStandingRow",
     "ReferralCodeRow",
@@ -122,6 +132,8 @@ __all__ = [
     "RiskProfileRow",
     "ServiceAccessGrantRow",
     "ServiceFeePaymentRow",
+    "ServiceProviderRow",
+    "ServiceRow",
     "TenantDemandRow",
     "TrustProfileRow",
     "UserRow",

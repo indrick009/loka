@@ -69,7 +69,7 @@ file). Conversation reaches it through ports; no other domain imports it.
 
 ## Steps
 
-1. The service catalogue (add, activate, deactivate) and the Design domain, store and migration; prices in `pricing.py`.
+1. ✅ The service catalogue (add, activate, deactivate) and the Design domain, store and migration; prices in `pricing.py`. Done 4 Dec 2026: `bounded_contexts/services`, migration `f1a2b3c4d5e6` (design and places added switched off), owner's tool `python -m loka.interfaces.cli.services list|add|on|off|provider|owed`.
 2. Design: the client's brief and the payment (agent + Fapshi).
 3. Design: providers — registration, dispatch, receipt of files.
 4. Design: preview with watermark, the choice, delivery as a document.

@@ -9,6 +9,9 @@ server's ``.env`` and takes effect at the next restart, with no code change:
     PRICES__LODGING_FEE_XAF     a landlord's number and the lodging's place
     PRICES__RESTAURANT_MONTH_XAF what a restaurant pays a month; 0 = free
     PRICES__AGENCY_SEAT_XAF     idia's commission per seat a travel agency sells
+    PRICES__SERVICE_<KEY>_XAF   a service of « Prestation de service »
+                                (PRICES__SERVICE_DESIGN_XAF: any design request)
+    PRICES__PROVIDER_SHARE_PERCENT what the chosen provider earns of it
     PRICES__PROMO               shown next to the unlock prices (« promo -50 % »);
                                 empty, nothing is shown
 
@@ -37,6 +40,16 @@ LODGING_FEE_XAF = _amount("LODGING_FEE_XAF", 500)
 RESTAURANT_MONTH_XAF = _amount("RESTAURANT_MONTH_XAF", 0)
 AGENCY_SEAT_XAF = _amount("AGENCY_SEAT_XAF", 200)
 PROMO = os.environ.get("PRICES__PROMO", "promo -50 %").strip()
+# The provider's share of a service's price; idia keeps the rest (4 Dec 2026).
+PROVIDER_SHARE_PERCENT = min(100, _amount("PROVIDER_SHARE_PERCENT", 50))
+# A service without its own price here has none: it is not sold.
+_SERVICE_DEFAULTS = {"design": 500}
+
+
+def service_price(key: str) -> int | None:
+    """The price of a catalogue service in FCFA, or ``None`` when it is free."""
+    amount = _amount(f"SERVICE_{key.upper()}_XAF", _SERVICE_DEFAULTS.get(key, 0))
+    return amount or None
 
 DATING_UNLOCK = fcfa(DATING_UNLOCK_XAF)
 DATING_PACK = fcfa(DATING_PACK_XAF)
