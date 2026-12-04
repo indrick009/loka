@@ -258,17 +258,11 @@ _ACK_TEXT_EN = (
     "as I need a detail."
 )
 
-CLARIFY_TEXT = (
-    "Je n'ai pas bien compris. Pouvez-vous reformuler ?\n"
-    "Par exemple : « Je veux louer un appartement à Bastos » ou "
-    "« Je cherche un studio à Douala à 150 000 FCFA »."
-)
+# No examples: a housing one went to members there for dating
+# (product owner, 4 Dec 2026).
+CLARIFY_TEXT = "Je n'ai pas bien compris. Pouvez-vous reformuler ?"
 
-_CLARIFY_TEXT_EN = (
-    "I did not quite understand. Could you rephrase?\n"
-    'For example: "I want to rent an apartment in Bastos" or "I am looking '
-    'for a studio in Douala at 150,000 FCFA".'
-)
+_CLARIFY_TEXT_EN = "I did not quite understand. Could you rephrase?"
 
 # Offering to schedule a viewing was a promise the platform cannot keep: idia
 # introduces a tenant to a landlord and stops there. Naming it here is how a

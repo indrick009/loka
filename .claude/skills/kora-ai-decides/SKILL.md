@@ -110,6 +110,11 @@ and the reason. « It is simpler » is not a reason.
    - 1 Dec 2026: Kerane had a published dating profile but was read as
      SUPPORT. `_memory` never reached the reading model. It now gets
      `earlier_tasks`.
+   - 2 Dec 2026 (replay): Hermann's wish « belles filles » and his
+     « Physique » were answered « je ne peux pas organiser une rencontre avec
+     une adulte », five times. The model did not know that everyone is an
+     adult checked by the code. The fact now sits in the dating agent's rules.
+     A false refusal is missing context, never a reason to add a filter.
 4. **Never ask for what was already given.** Check the stored facts and the
    thread before asking. Ask the missing fields of a group in one sentence
    (`FormField.together`, housing `_GROUPS`).

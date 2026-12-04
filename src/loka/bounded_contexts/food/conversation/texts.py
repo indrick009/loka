@@ -111,6 +111,15 @@ def menu_live(name: str, dishes: Sequence[MenuDish], language: str) -> str:
     )
 
 
+def added_to_menu(dishes: Sequence[MenuDish], language: str) -> str:
+    """Dishes joining a menu already out: only them. Content for the voice."""
+    lines = ", ".join(f"{dish.name} à {xaf(dish.price_xaf)}" for dish in dishes)
+    if _fr(language):
+        return f"C'est ajouté à ton menu du jour : {lines}."
+    lines = ", ".join(f"{dish.name} at {xaf(dish.price_xaf)}" for dish in dishes)
+    return f"Added to today's menu: {lines}."
+
+
 def menu_published(name: str, dishes: Sequence[MenuDish], language: str) -> str:
     lines = "\n".join(
         f"• {dish.name} — {xaf(dish.price_xaf)}{' 📷' if dish.media else ''}" for dish in dishes
@@ -178,15 +187,37 @@ def menu_complete(language: str) -> str:
 
 
 def photo_before_menu(language: str) -> str:
+    """A plate before any menu: kept, the menu asked. Content for the voice."""
     if _fr(language):
         return (
-            "J'ai bien ta photo, mais tu n'as pas encore de menu du jour : je ne sais pas "
-            "à quel plat la mettre. Donne-moi d'abord tes plats, puis renvoie les photos."
+            "Photo bien reçue, je la garde pour son plat. Dis-moi d'abord tes plats "
+            "du jour avec leur prix."
         )
     return (
-        "I got your photo, but you have no menu today yet, so I cannot tell which dish "
-        "it belongs to. Give me your dishes first, then send the photos again."
+        "Photo received, I am keeping it for its dish. First tell me today's dishes "
+        "with their prices."
     )
+
+
+def photo_kept(language: str) -> str:
+    """A plate before the menu: kept for its dish. Content for the voice."""
+    if _fr(language):
+        return "Photo bien reçue, je la mets sur son plat dès que le menu est publié."
+    return "Photo received, I will put it on its dish as soon as the menu is out."
+
+
+def voice_note(language: str) -> str:
+    """Voice notes are not listened to yet. Content for the voice."""
+    if _fr(language):
+        return "Je ne peux pas encore écouter les vocaux : écris-le-moi en quelques mots."
+    return "I cannot listen to voice notes yet: write it to me in a few words."
+
+
+def dishes_wanted(language: str) -> str:
+    """What a menu needs, asked plainly. Content for the voice."""
+    if _fr(language):
+        return "Quels plats as-tu aujourd'hui, avec leur prix ?"
+    return "Which dishes do you have today, with their prices?"
 
 
 def mixed_photo(waiting: Sequence[str], language: str) -> str:

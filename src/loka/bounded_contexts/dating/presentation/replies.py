@@ -170,6 +170,19 @@ def photo_advice(language: str) -> str:
     )
 
 
+def nothing_to_withdraw(language: str) -> str:
+    """Asked to erase a profile already gone: content for the voice."""
+    if _fr(language):
+        return (
+            "Ton profil Rencontre est déjà supprimé, il n'y a plus rien à retirer. "
+            "Pour revenir un jour, écris « rencontre »."
+        )
+    return (
+        "Your dating profile is already deleted, there is nothing left to remove. "
+        "To come back, write « dating »."
+    )
+
+
 def withdrawn(language: str) -> str:
     """The profile erased, as asked: said only once it is done."""
     if _fr(language):

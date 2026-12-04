@@ -9,6 +9,7 @@ still without one — so photos sent in the menu's order land where expected.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
@@ -55,6 +56,7 @@ class DishPhotos:
         now: datetime,
         language: str,
         expected: str | None = None,
+        named: Sequence[str] = (),
     ) -> PhotoOutcome:
         reading = (
             await self._reader.read(media_key, caption)
@@ -71,6 +73,8 @@ class DishPhotos:
                 return PhotoOutcome(publish=dishes, unpriced=unpriced)
             return PhotoOutcome(texts.menu_without_prices(unpriced, language), ask_dishes=True)
         priced = _read_dish(reading, media_key) or _priced_dish(caption, media_key)
+        if priced is not None and named:
+            priced = _as_named(priced, named)
         menu_now = await self._store.menu_of(restaurant.restaurant_id, menu_day(now))
         if priced is not None and (
             menu_now is None or not any(item.is_named(priced.name) for item in menu_now.dishes)
@@ -118,6 +122,21 @@ def _read_dish(reading: MenuReading | None, media_key: str) -> MenuDish | None:
     except DomainError:
         return None
     return replace(dish, media=(media_key,), description=reading.description or "")
+
+
+def _as_named(dish: MenuDish, named: Sequence[str]) -> MenuDish | None:
+    """The plate as one of the dishes the restaurant named, never a guess:
+    Caroline's « légumes sautés », sent as « 1000f », was published as
+    « Ndolè » read off the plate (replay of 3 Dec 2026). One dish waiting for
+    its price takes it; between several, the price is asked, not guessed."""
+    if any(dish.is_named(name) or dish.same_line(name) for name in named):
+        return dish
+    if len(named) != 1:
+        return None
+    try:
+        return replace(MenuDish.of(named[0], dish.price_xaf), media=dish.media)
+    except DomainError:
+        return None
 
 
 def _priced_dish(caption: str | None, media_key: str) -> MenuDish | None:

@@ -94,6 +94,8 @@ GATEWAY_DOWN_RECHECK_MS = 15_000
 # The messages to one phone go out in the order they were meant for.
 _IN_LINE = "outbound:line:{}"
 IN_LINE_RECHECK_MS = 700
+# The longest a message waits in the delay queue before it is looked at again.
+MAX_PARK_MS = 5_000
 IN_LINE_STALE_SECONDS = 120
 IN_LINE_MAX_WAIT_SECONDS = 10
 _IN_LINE_WAIT = "outbound:waiting:{}"
@@ -156,7 +158,11 @@ class WhatsAppOutboundConsumer(ConsumerBase):
         if not_before is not None:
             wait_ms = int((not_before - datetime.now(UTC)).total_seconds() * 1000)
             if wait_ms > 0:
-                raise DeferredHandlerError(wait_ms)
+                # Parked a little at a time: the delay queue only releases its
+                # head, so one message due in an hour held every reply behind
+                # it for that hour (replay of 3 Dec 2026, a vocal answered
+                # 68 minutes late).
+                raise DeferredHandlerError(min(wait_ms, MAX_PARK_MS))
         burst_of = _optional_uuid(metadata.get("media_burst_of"))
         if burst_of is not None and await self._a_newer_photo_follows(burst_of):
             _logger.info("photo_ack_superseded", session_id=metadata.get("session_id"))

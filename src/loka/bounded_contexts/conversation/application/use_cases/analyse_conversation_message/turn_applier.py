@@ -408,7 +408,15 @@ class TurnApplier:
             said = f"{reply_text}\n\n{notice}" if notice else reply_text
             return replace(outcome, reply_text=said, platform_text=None)
         told = explanation_in(reply_text) if fresh else None
-        if told and outcome.platform_text and outcome.media_object_key is None:
+        if (
+            told
+            and outcome.platform_text
+            and outcome.media_object_key is None
+            # Only before a question: a closing statement after the model's own
+            # answer said the same thing twice (« déjà supprimé » then « C'est
+            # fait ✅ … supprimé », replay of 2 Dec 2026).
+            and outcome.question is not None
+        ):
             # « How dating work? »: the model explained, then the domain's first
             # question replaced it (journal of 5 Nov 2026). The explanation goes
             # first, the domain's exact question stays last.

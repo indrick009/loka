@@ -55,6 +55,9 @@ if TYPE_CHECKING:
     from loka.bounded_contexts.dating.conversation.turns import DatingTurns
 
 
+# The card and its photo went out this recently: they are just above.
+PHOTO_JUST_SENT_SECONDS = 120
+
 @dataclass(slots=True)
 class Pending:
     """What the member's next message answers, once the turn is over."""
@@ -261,6 +264,19 @@ class TurnActions:
         other = self.proposed
         if other is None or not other.photo_key:
             return self._refuse("show_photo", "pas de personne proposée avec une photo")
+        shown_at = self._turn.session.context.get(PROPOSED_AT)
+        if (
+            isinstance(shown_at, (int, float))
+            and self._turn.now.timestamp() - shown_at < PHOTO_JUST_SENT_SECONDS
+        ):
+            # « La photo » ten seconds after the card got the same card again,
+            # twice (replay of 2 Dec 2026): it is just above.
+            return self._report(
+                "show_photo",
+                f"photo de {other.first_name} pas renvoyée : elle vient de partir avec sa fiche",
+                "dis-lui que sa photo est juste au-dessus ; si « la photo » voulait dire "
+                "qu'elle ne lui plaît pas, demande-lui si c'est un non",
+            )
         await send_card(
             self._desk, self.member.user_id, other, now=self._turn.now,
             language=self._turn.language,

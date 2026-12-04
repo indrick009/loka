@@ -267,12 +267,15 @@ class DatingTurns:
 
     async def _withdraw(self, turn: PlugTurn, desk: PlugDesk, user: uuid.UUID) -> TurnOutcome:
         member = await self._store.named(user)
-        if member is not None:
-            talk = await self._store.open_talk_of(member.profile_id)
-            if talk is not None:
-                talk.status = CLOSED
-                await self._store.save_talk(talk)
-            await self._store.withdraw(user)
+        if member is None:
+            # Asked again once erased: « C'est fait ✅ » went out three times
+            # to someone who had no profile left (replay of 2 Dec 2026).
+            return await self._close(turn, desk, replies.nothing_to_withdraw(turn.language))
+        talk = await self._store.open_talk_of(member.profile_id)
+        if talk is not None:
+            talk.status = CLOSED
+            await self._store.save_talk(talk)
+        await self._store.withdraw(user)
         return await self._close(turn, desk, replies.withdrawn(turn.language))
 
     async def _read(self, member: Profile) -> Profile:

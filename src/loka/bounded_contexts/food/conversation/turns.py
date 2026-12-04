@@ -48,6 +48,9 @@ FAR_QUESTION = "ask.food.far"
 MAX_OFFERS = 5
 SENT_KEY = "request_sent"
 PHOTO_SPACING_SECONDS = 2
+# Plates sent before any menu, put on their dish once it is out.
+WAITING_PHOTOS = "_waiting_photos"
+MAX_WAITING_PHOTOS = 5
 
 # Between two things asked for at once: « poulet ou poisson », « ndolè, eru ».
 _NAMED = re.compile(r"\s+(?:ou|et|or|and)\s+(?:un |une |des |du |de la |a |some )?|\s*[,+/]\s*")
@@ -132,6 +135,10 @@ class FoodTurns:
             return await self._close(turn, desk, restaurant)
         media_key = turn.facts.get("media_key")
         if restaurant is not None and isinstance(media_key, str):
+            if str(turn.facts.get("media_kind") or "") == "AUDIO":
+                # Two voice notes were each answered « J'ai bien ta photo »
+                # (replay of 2 Dec 2026).
+                return await self._voice_note(turn, desk, restaurant)
             return await self._photo(turn, desk, restaurant, media_key)
         completing = turn.session.context.get(COMPLETING)
         if (
@@ -172,8 +179,16 @@ class FoodTurns:
         if not dishes:
             hint = texts.same_menu_hint(lang) if last is not None else ""
             return await self._ask(turn, desk, "dishes", f"{prefix} {hint}".strip())
+        before = await self._store.menu_of(restaurant.restaurant_id, menu_day(turn.now))
+        was_live = before is not None and before.is_open and bool(before.open_dishes())
         menu = await self._publish(restaurant, dishes, turn)
-        text = texts.menu_published(restaurant.name, menu.open_dishes(), lang)
+        menu = await self._attach_waiting(turn, restaurant, menu)
+        if was_live and not turn.facts.get("only_these"):
+            # Already out today: only what changed. The whole menu went out
+            # again for one dish added (replay of 2 Dec 2026, Caroline).
+            text = texts.added_to_menu(dishes, lang)
+        else:
+            text = texts.menu_published(restaurant.name, menu.open_dishes(), lang)
         if isinstance(unpriced, list) and unpriced:
             text += "\n\n" + texts.unpriced_left_out([str(name) for name in unpriced], lang)
         text += await self._sides_question(menu, lang)
@@ -218,6 +233,7 @@ class FoodTurns:
         lang = turn.language
         caption = turn.text if turn.text and not turn.text.startswith("(") else None
         asked = turn.session.context.get(COMPLETING)
+        unpriced = turn.known.get("unpriced")
         outcome = await self._photos.take(
             restaurant,
             media_key,
@@ -226,6 +242,7 @@ class FoodTurns:
             now=turn.now,
             language=lang,
             expected=asked if isinstance(asked, str) else None,
+            named=[str(name) for name in unpriced] if isinstance(unpriced, list) else (),
         )
         if outcome.publish:
             menu = await self._publish(restaurant, outcome.publish, turn)
@@ -235,12 +252,70 @@ class FoodTurns:
             text += await self._sides_question(menu, lang)
             return await self._complete(turn, desk, menu, text)
         if outcome.ask_dishes:
-            return await self._ask(turn, desk, "dishes", outcome.text)
+            return await self._photo_before_menu(turn, desk, media_key, outcome.text)
         if outcome.attached:
             today = await self._store.menu_of(restaurant.restaurant_id, menu_day(turn.now))
             if today is not None:
                 return await self._complete(turn, desk, today, outcome.text)
         return await self._done(turn, desk, outcome.text)
+
+    async def _photo_before_menu(
+        self, turn: PlugTurn, desk: PlugDesk, media_key: str, text: str
+    ) -> TurnOutcome:
+        """A plate before any menu: kept, and put on its dish once the menu is
+        out. What is asked is what is missing — the prices of the dishes already
+        named, not the whole menu again: Caroline, who had named her two dishes,
+        got « tu n'as pas encore de menu… donne-moi tes plats » twice
+        (replay of 2 Dec 2026)."""
+        raw = turn.session.context.get(WAITING_PHOTOS)
+        waiting = [str(key) for key in raw] if isinstance(raw, list) else []
+        if media_key not in waiting:
+            waiting.append(media_key)
+        await desk.settle(
+            turn,
+            step=FlowStep.COLLECT_FIELD,
+            question_key=FOOD.question_key("dishes"),
+            context={**stored(turn.known), WAITING_PHOTOS: waiting[-MAX_WAITING_PHOTOS:]},
+        )
+        unpriced = turn.known.get("unpriced")
+        if isinstance(unpriced, list) and unpriced:
+            asked = texts.prices_of([str(name) for name in unpriced], turn.language)
+            text = f"{texts.photo_kept(turn.language)} {asked}"
+        return say(text, question=FOOD.question_key("dishes"), step=FlowStep.COLLECT_FIELD)
+
+    async def _voice_note(
+        self, turn: PlugTurn, desk: PlugDesk, restaurant: Restaurant
+    ) -> TurnOutcome:
+        """A voice note is not listened to yet: said, with what is still asked."""
+        lang = turn.language
+        unpriced = turn.known.get("unpriced")
+        if isinstance(unpriced, list) and unpriced:
+            asked = texts.prices_of([str(name) for name in unpriced], lang)
+            return await self._ask_text(turn, desk, f"{texts.voice_note(lang)} {asked}")
+        today = await self._store.menu_of(restaurant.restaurant_id, menu_day(turn.now))
+        if today is not None and today.is_open and today.open_dishes():
+            return await self._done(turn, desk, texts.voice_note(lang))
+        return await self._ask_text(
+            turn, desk, f"{texts.voice_note(lang)} {texts.dishes_wanted(lang)}"
+        )
+
+    async def _attach_waiting(
+        self, turn: PlugTurn, restaurant: Restaurant, menu: DailyMenu
+    ) -> DailyMenu:
+        """The plates sent before the menu, each on the dish it shows."""
+        raw = turn.session.context.get(WAITING_PHOTOS)
+        if not isinstance(raw, list) or not raw:
+            return menu
+        for key in raw:
+            await self._photos.take(
+                restaurant, str(key), kind="IMAGE", caption=None, now=turn.now,
+                language=turn.language,
+            )
+        # Emptied by the settle that ends this turn (``_complete``): touching
+        # the session here moved its revision under the turn, and every
+        # attempt failed as « modified concurrently » (replay of 3 Dec 2026).
+        today = await self._store.menu_of(restaurant.restaurant_id, menu_day(turn.now))
+        return today or menu
 
     async def _complete(
         self, turn: PlugTurn, desk: PlugDesk, menu: DailyMenu, prefix: str
@@ -264,13 +339,15 @@ class FoodTurns:
         )
         if gap is None:
             done = texts.menu_complete(lang) if not skipped else texts.menu_done(lang)
-            return await self._done(turn, desk, f"{prefix}\n\n{done}".strip())
+            return await self._done(
+                turn, desk, f"{prefix}\n\n{done}".strip(), context={WAITING_PHOTOS: []}
+            )
         dish, needs = gap
         await desk.settle(
             turn,
             step=FlowStep.COLLECT_FIELD,
             question_key=COMPLETE_KEY,
-            context={COMPLETING: dish.name, NEEDS: needs, SKIPPED: skipped},
+            context={COMPLETING: dish.name, NEEDS: needs, SKIPPED: skipped, WAITING_PHOTOS: []},
         )
         ask = texts.ask_gap(dish.name, str(needs), lang)
         return say(

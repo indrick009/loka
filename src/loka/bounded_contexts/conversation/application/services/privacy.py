@@ -97,15 +97,25 @@ def welcome(
     consent = consent if policy_url or terms_url else f"_{consent}_"
     if _english(language):
         return (
-            "Hi 👋 I'm *idia*, your assistant on WhatsApp.\n"
-            "🏠 Housing · 🍲 Food · 🚌 Bus · 💛 Dating · 🪪 Lost item\n"
-            "Just tell me what you're looking for.\n\n"
+            "Hi 👋 I'm *idia*, your assistant on WhatsApp.\n\n"
+            "🏠 *Housing*: a room, a studio, a flat\n"
+            "🍲 *Food*: today's menus near you\n"
+            "🚌 *Bus*: your departure between two cities\n"
+            "💛 *Dating*: serious profiles, one person at a time\n"
+            "🪪 *Lost item*: find what you lost\n\n"
+            "Tell me what you're looking for\n\n"
             f"{consent}"
         )
+    # Chosen by the product owner on 4 Dec 2026: what each service does for
+    # the person, not a list of words.
     return (
-        "Bonjour 👋 Moi c'est *idia*, ton assistant sur WhatsApp.\n"
-        "🏠 Logement · 🍲 Repas · 🚌 Car · 💛 Rencontre · 🪪 Objet perdu\n"
-        "Dis-moi simplement ce que tu cherches.\n"
+        "Bonjour 👋 Moi c'est *idia*, ton assistante sur WhatsApp.\n\n"
+        "🏠 *Logement* : une chambre, un studio, un appart\n"
+        "🍲 *Repas* : les menus du jour près de toi\n"
+        "🚌 *Car* : ton départ entre deux villes\n"
+        "💛 *Rencontre* : des profils sérieux, une personne à la fois\n"
+        "🪪 *Objet perdu* : retrouver ce que tu as perdu\n\n"
+        "Dis-moi ce que tu cherches\n"
         + ("You can also talk to me in English 🇬🇧\n" if english_hint else "")
         + f"\n{consent}"
     )

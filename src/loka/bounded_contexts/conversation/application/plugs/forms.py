@@ -125,10 +125,17 @@ def ask_field(
     group = _together(field, pending)
     if len(group) >= 2:
         notices = [] if again else [n for n in (item.warn(lang) for item in group) if n]
-        lead = (field.lead or {}).get(lang) or (field.lead or {}).get("fr") or ""
         asked = _TOGETHER.get(lang, _TOGETHER["fr"]).format(
             items=_listed([item.named(lang) for item in group], lang)
         )
+        if again and not prefix:
+            # Asked again: never the same welcome paragraph twice. « 30 a
+            # 33ans » to the name question got « Bienvenue… dis-moi ton
+            # prénom… » twice, then a hold (replay of 3 Dec 2026). The model's
+            # sentence, which took the ages and asked the name, may answer.
+            outcome = say(asked, question=key, step=step)
+            return replace(outcome, asks=field.name)
+        lead = (field.lead or {}).get(lang) or (field.lead or {}).get("fr") or ""
         if lead:
             # « Pour créer ton profil, dis-moi … »: the lead opens the sentence.
             asked = asked[:1].lower() + asked[1:]
