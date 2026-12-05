@@ -32,6 +32,7 @@ from loka.bounded_contexts.services.conversation.actions import (
 )
 from loka.bounded_contexts.services.conversation.delivery import deliver
 from loka.bounded_contexts.services.conversation.dispatch import PROPOSAL_KEY
+from loka.bounded_contexts.services.conversation.place_turns import PLACE_KEY, PlaceTurns
 from loka.bounded_contexts.services.conversation.provider_turns import ProviderTurns
 from loka.bounded_contexts.services.conversation.spec import SERVICES
 from loka.bounded_contexts.services.domain.catalogue import Service
@@ -64,17 +65,27 @@ class ServiceTurns:
         agent: ServiceAgent | None,
         thread_of: Callable[[uuid.UUID], Awaitable[list[ServiceLine]]] | None,
         previews: PreviewMaker | None = None,
+        places: PlaceTurns | None = None,
     ) -> None:
         self._store = store
         self._unlock = unlock
         self._agent = agent
         self._thread_of = thread_of
         self._providers = ProviderTurns(store, previews)
+        self._places = places
 
     async def leads(self, session: ConversationSession, text: str) -> str | None:
         """Once a request is open, every message is the agent's, without a
         reading model: one model call per message (as the matchmaker). A
         designer asked for his proposal is answered by the rules alone."""
+        if (
+            session.flow is FlowName.PLACE_SEARCH
+            and session.context.get("next_question") == PLACE_KEY
+            and self._places is not None
+            and self._places.conducted
+            and text.strip()
+        ):
+            return "PLACE_SEARCH"
         if (
             session.flow is FlowName.SERVICE_PROVIDER
             and session.context.get("next_question") == PROPOSAL_KEY
@@ -95,6 +106,10 @@ class ServiceTurns:
     async def apply(self, turn: PlugTurn, desk: PlugDesk) -> TurnOutcome:
         if turn.flow is FlowName.SERVICE_PROVIDER:
             return await self._providers.apply(turn, desk)
+        if turn.flow is FlowName.PLACE_SEARCH:
+            if self._places is None:
+                return await self._close(turn, desk, fallback.not_open(turn.language), voiced=True)
+            return await self._places.apply(turn, desk)
         user, lang = turn.session.user_id, turn.language
         request = await self._store.open_request_of(user) if user is not None else None
         offered = [s for s in await self._store.services(active_only=True) if s.key in LED]

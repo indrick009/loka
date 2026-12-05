@@ -16,10 +16,17 @@ RULES = (
     "what they want, in their words. Their photos for it are COLLECT_MEDIA. A "
     "graphic designer who wants to work for idia, or a provider sending or asking "
     "about a proposal for a request (a reference such as D-3F9A), is "
-    "SERVICE_PROVIDER; 'provider_name' is the name he gives for himself or his studio."
+    "SERVICE_PROVIDER; 'provider_name' is the name he gives for himself or his studio. "
+    "Someone looking for a place to go — a quiet spot to work, a chic lounge, a bar, a "
+    "hotel, a hall for an event, a place to go out — is PLACE_SEARCH (FOOD_SEARCH is a "
+    "dish cooking today); 'place_need' is the place wanted, in their words."
 )
 
-ENTITIES: dict[str, Any] = {"need": {"type": "string"}, "provider_name": {"type": "string"}}
+ENTITIES: dict[str, Any] = {
+    "need": {"type": "string"},
+    "provider_name": {"type": "string"},
+    "place_need": {"type": "string"},
+}
 
 
 def validate(entities: dict[str, Any], flow: FlowName) -> ExtractedFacts:
@@ -30,6 +37,9 @@ def validate(entities: dict[str, Any], flow: FlowName) -> ExtractedFacts:
     name = text_of(entities.get("provider_name"))
     if name:
         facts["provider_name"] = name
+    place_need = text_of(entities.get("place_need"))
+    if place_need:
+        facts["place_need"] = place_need
     return ExtractedFacts(facts=facts, rejected=rejected)
 
 
@@ -44,12 +54,21 @@ SERVICES = DomainSpec(
             "a graphic designer joining idia's providers, or sending his proposal "
             "for a client's request"
         ),
+        FlowName.PLACE_SEARCH: (
+            "someone looking for a place to go: a café to work, a lounge, a bar, a "
+            "hotel, a hall"
+        ),
     },
     # No form: the service agent asks what the need lacks, in its own words.
-    forms={FlowName.SERVICE_REQUEST: (), FlowName.SERVICE_PROVIDER: ()},
+    forms={
+        FlowName.SERVICE_REQUEST: (),
+        FlowName.SERVICE_PROVIDER: (),
+        FlowName.PLACE_SEARCH: (),
+    },
     opening_intents={
         "SERVICE_REQUEST": FlowName.SERVICE_REQUEST,
         "SERVICE_PROVIDER": FlowName.SERVICE_PROVIDER,
+        "PLACE_SEARCH": FlowName.PLACE_SEARCH,
     },
     intents=frozenset({"COLLECT_MEDIA"}),
     rules=RULES,
@@ -66,6 +85,10 @@ SERVICES = DomainSpec(
             r"\b(je suis (un |une )?(graphiste|designer|infographiste)|"
             r"devenir prestataire|travailler (avec|pour) idia comme (graphiste|designer)|"
             r"d (?=[a-f]*[0-9])[0-9a-f]{4})\b"
+        ),
+        "PLACE_SEARCH": (
+            r"\b(un (endroit|lieu|coin) (sympa|chic|calme|tranquille|pour)|ou sortir|"
+            r"coworking|un lounge|une boite de nuit|une salle (de fete|des fetes|pour))\b"
         ),
     },
 )

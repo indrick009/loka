@@ -8,6 +8,8 @@
     python -m loka.interfaces.cli.services provider +2376XXXXXXXX --name "Nom" --services design
     python -m loka.interfaces.cli.services providers
     python -m loka.interfaces.cli.services owed
+    python -m loka.interfaces.cli.services place "Nom" --kind café --city Douala \
+        --area Bonapriso --about "calme, wifi, salle de réunion" --tags travail,chic
 
 A service is added switched off and turned on once its flow is ready; a
 service switched off is never proposed. ``providers`` lists the providers, the
@@ -32,7 +34,10 @@ from loka.bounded_contexts.conversation.infrastructure.persistence.messaging_mod
 )
 from loka.bounded_contexts.services.domain.catalogue import KINDS, Service
 from loka.bounded_contexts.services.domain.design import Provider
+from loka.bounded_contexts.services.domain.places import OWNER, Place
+from loka.bounded_contexts.services.infrastructure.place_store import SqlAlchemyPlacesStore
 from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
+from loka.shared.domain.knowledge import market
 from loka.shared.domain.pricing import fcfa, service_price
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import get_settings
@@ -96,6 +101,23 @@ async def _command(
                 f"{'ON ' if provider.active else 'attente'} {phone or '?':<14} "
                 f"{provider.name:<24} {', '.join(provider.service_keys)}"
             )
+        return
+    if args.command == "place":
+        city = market.resolve_city(args.city)
+        if city is None:
+            raise SystemExit(f"unknown city {args.city}")
+        place = Place.new(
+            args.name,
+            kind=args.kind,
+            city=city,
+            neighbourhood=args.area or None,
+            about=args.about,
+            tags=tuple(args.tags.split(",")),
+            source=OWNER,
+            now=now,
+        )
+        await SqlAlchemyPlacesStore(session).save_place(place)
+        print(f"place {place.name} ({place.kind}, {city}) added")
         return
     if args.command == "owed":
         owed = await store.owed()
@@ -176,6 +198,13 @@ def main(argv: list[str] | None = None) -> None:
     provider.add_argument("--name", default="")
     provider.add_argument("--services", default="design", help="keys, comma separated")
     sub.add_parser("providers")
+    place = sub.add_parser("place")
+    place.add_argument("name")
+    place.add_argument("--kind", required=True)
+    place.add_argument("--city", required=True)
+    place.add_argument("--area", default="")
+    place.add_argument("--about", default="")
+    place.add_argument("--tags", default="", help="comma separated")
     sub.add_parser("owed")
     asyncio.run(_run(parser.parse_args(argv)))
 

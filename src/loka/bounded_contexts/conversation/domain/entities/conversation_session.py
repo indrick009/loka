@@ -50,6 +50,8 @@ class FlowName(StrEnum):
     SERVICE_REQUEST = "SERVICE_REQUEST"
     # A designer: joins idia's providers, sends his proposals (5 Dec 2026).
     SERVICE_PROVIDER = "SERVICE_PROVIDER"
+    # Someone looking for a place: a café, a lounge, a hall (5 Dec 2026).
+    PLACE_SEARCH = "PLACE_SEARCH"
 
 
 class FlowStep(StrEnum):

@@ -88,8 +88,11 @@ from loka.bounded_contexts.housing.infrastructure.composition import LANDLORD_DI
 from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact
 from loka.bounded_contexts.payment.infrastructure.mobile_money import MobileMoneyPayments
 from loka.bounded_contexts.payment.infrastructure.unlock_store import SqlAlchemyUnlockStore
+from loka.bounded_contexts.services.conversation.place_turns import PlaceTurns
 from loka.bounded_contexts.services.conversation.turns import ServiceTurns
 from loka.bounded_contexts.services.domain.service_agent import ServiceLine
+from loka.bounded_contexts.services.infrastructure.place_agent import PydanticPlaceAgent
+from loka.bounded_contexts.services.infrastructure.place_store import SqlAlchemyPlacesStore
 from loka.bounded_contexts.services.infrastructure.preview import WatermarkPreviews
 from loka.bounded_contexts.services.infrastructure.service_agent import PydanticServiceAgent
 from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
@@ -363,6 +366,13 @@ def service_agent(
     return PydanticServiceAgent(settings.ai, record)
 
 
+def place_agent(settings: Settings, record: RecordUsage | None = None) -> PydanticPlaceAgent | None:
+    """The model that answers a search for a place; ``None`` without a model."""
+    if not settings.ai.pipeline_enabled or not settings.ai.api_key.get_secret_value():
+        return None
+    return PydanticPlaceAgent(settings.ai, record)
+
+
 def _agent_phones(switch: str) -> frozenset[str] | None:
     """``test``: only the numbers in ``<switch>_PHONES``; ``on``: everyone."""
     if os.environ.get(switch, "off").strip() == "on":
@@ -440,6 +450,12 @@ def domain_turns(uow: SqlAlchemyUnitOfWork, settings: Settings) -> dict[str, Any
             agent=service_agent(settings, record),
             thread_of=service_thread,
             previews=WatermarkPreviews(S3MediaStorage(settings.object_storage)),
+            places=PlaceTurns(
+                SqlAlchemyServicesStore(uow.session),
+                SqlAlchemyPlacesStore(uow.session),
+                agent=place_agent(settings, record),
+                thread_of=service_thread,
+            ),
         ),
         "booking": BookingTurns(
             SqlAlchemyBookingStore(uow.session),

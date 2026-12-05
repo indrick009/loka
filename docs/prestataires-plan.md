@@ -73,9 +73,25 @@ file). Conversation reaches it through ports; no other domain imports it.
 2. ✅ Design: the client's brief and the payment (agent + Fapshi). Done 4 Dec 2026: flow `SERVICE_REQUEST`, `services/conversation` (spec, tools, turns — one model call per message once a request is open), the service agent, payment purpose `SERVICE` settled by `interfaces/workers/unlock_payments`. Tools checked on the test database; the agent's conversation to be replayed once ChatGPT is back.
 3. ✅ Design: providers — registration, dispatch, receipt of files. Done 5 Dec 2026: once paid, `services/conversation/dispatch` sends every active provider the request card (reference D-XXXX, the need, the deadline, his share; never the client's number) then the client's photos, and steers his thread onto the request unless he is answering another question. Flow `SERVICE_PROVIDER` (`provider_turns`): a designer joins on WhatsApp and waits for the owner (`services providers`, then `services provider PHONE` lets him in), since providers receive the clients' photos; he sends an image or a PDF, the reference in the caption or the request his thread was steered onto; one per provider, four at most, within 24 h. The preview is made at step 4 (`preview_key` empty until then). Known limit: a file sent while his thread is on another domain's question goes to that domain.
 4. ✅ Design: preview with watermark, the choice, delivery as a document. Done 5 Dec 2026: `services/infrastructure/preview` reduces an image (or a PDF's first page, `pypdfium2`) to 640 px and marks « idia » across it; the client gets each preview numbered, his thread steered onto his request; an unreadable file is asked again. The agent's tool `choose` (his own words, as a payment; by rules a bare number) records the provider's 50 %, then `delivery` sends the original as a file (`document_name` on the send event, both gateways and the Cloud API), tells the chosen provider his share and the others that another was taken. The gateway must be redeployed for documents (step 7).
-5. Places: domain, store, search, the « nothing yet » answer.
+5. ✅ Places: domain, store, search, the « nothing yet » answer. Done 5 Dec 2026: `domain/places` (Place, Experience, the matching rule), tables `places` and `place_experiences` (migration `a2b3c4d5e6f7`), flow `PLACE_SEARCH` answered by the places agent (one call per message; tool `search(what, city)` over idia's own base, never a place from the model's memory; an unknown city is refused, never replaced), by rules without a model; the owner may add a place by hand (`services place`). Places stay switched off.
 6. Places: sharing an experience and a location; venue registration.
 7. Replay test on the isolated stack, then deploy.
+
+## After Prestation de service: the AI leads everywhere (decided 5 Dec 2026)
+
+Audit of 5 Dec 2026: the AI leads (an agent with tools writes the reply) in the
+welcome and general questions, the tenant search, the food search, Rencontre,
+the client's side of Prestation de service and every plugged form. Elsewhere the
+code leads and the voice only rewrites its sentences. To convert, in this order,
+once steps 5 to 7 are done:
+
+1. the restaurateur (menu and dishes published every day);
+2. the landlord (listing, then choice, negotiation, payment after the list);
+3. the provider of Prestation de service.
+
+Car booking and Found come later (Found keeps its human validation). Exact copy
+— cards, menus, amounts, payments, released numbers, relayed words, the minor
+refusal — stays exact.
 
 ## Open points
 
