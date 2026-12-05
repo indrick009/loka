@@ -30,6 +30,7 @@ from loka.bounded_contexts.payment.domain.contact_unlock import (
 from loka.bounded_contexts.payment.infrastructure.mobile_money import MobileMoneyPayments
 from loka.bounded_contexts.payment.infrastructure.unlock_store import SqlAlchemyUnlockStore
 from loka.bounded_contexts.services.application.payment import payment_failed, payment_settled
+from loka.bounded_contexts.services.conversation.dispatch import dispatch
 from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
 from loka.shared.infrastructure.composition import payment_gateway, unit_of_work
 from loka.shared.infrastructure.config.settings import Settings
@@ -91,6 +92,8 @@ async def settle_once(database: Database, settings: Settings) -> None:
                 told = await payment_settled(services, unlock.subject_id, now=now)
                 if told:
                     await desk.notify(unlock.payer_user_id, told, now=now)
+                    # Paid: the request goes to every provider (step 3).
+                    await dispatch(services, desk, unlock.subject_id, now=now)
                 continue
             if unlock.purpose == DATING_PLUS:
                 payer = await dating.profile_of(unlock.payer_user_id)

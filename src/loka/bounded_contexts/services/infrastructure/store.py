@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from loka.bounded_contexts.services.domain.catalogue import Service
 from loka.bounded_contexts.services.domain.design import (
+    ANSWER_HOURS,
     CANCELLED,
     DELIVERED,
+    OPEN,
     DesignRequest,
     Earning,
     Proposal,
@@ -63,6 +66,18 @@ class SqlAlchemyServicesStore:
             )
         ).scalar_one_or_none()
         return _provider(row) if row is not None else None
+
+    async def provider(self, provider_id: uuid.UUID) -> Provider | None:
+        row = await self._session.get(ServiceProviderRow, provider_id)
+        return _provider(row) if row is not None else None
+
+    async def all_providers(self) -> list[Provider]:
+        rows = (
+            await self._session.execute(
+                select(ServiceProviderRow).order_by(ServiceProviderRow.created_at)
+            )
+        ).scalars()
+        return [_provider(row) for row in rows]
 
     async def save_provider(self, provider: Provider) -> None:
         row = await self._session.get(ServiceProviderRow, provider.provider_id)
@@ -131,6 +146,21 @@ class SqlAlchemyServicesStore:
                     )
                 )
         await self._session.flush()
+
+    async def answerable(self, service_key: str, *, now: datetime) -> list[DesignRequest]:
+        rows = (
+            await self._session.execute(
+                select(DesignRequestRow)
+                .where(
+                    DesignRequestRow.service_key == service_key,
+                    DesignRequestRow.status == OPEN,
+                    DesignRequestRow.paid_at >= now - timedelta(hours=ANSWER_HOURS),
+                )
+                .order_by(DesignRequestRow.paid_at)
+            )
+        ).scalars()
+        requests = [await self._request(row) for row in rows]
+        return [request for request in requests if request.takes_proposals(now)]
 
     async def record_earning(self, earning: Earning) -> None:
         self._session.add(

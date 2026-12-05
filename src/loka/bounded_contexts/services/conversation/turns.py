@@ -3,7 +3,8 @@
 One model call per message once a request is open (``leads``): the agent reads
 the situation, acts through its tools (``actions``) and writes idia's reply.
 Without a model, the same tools by rules and a short fallback. Photos are kept
-by the code for the designers, whatever the model says.
+by the code for the designers, whatever the model says. A designer's own thread
+(joining, sending his proposals) is ``provider_turns``'.
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ from loka.bounded_contexts.services.conversation.actions import (
     ServiceActions,
     request_facts,
 )
+from loka.bounded_contexts.services.conversation.dispatch import PROPOSAL_KEY
+from loka.bounded_contexts.services.conversation.provider_turns import ProviderTurns
 from loka.bounded_contexts.services.conversation.spec import SERVICES
 from loka.bounded_contexts.services.domain.catalogue import Service
 from loka.bounded_contexts.services.domain.design import BRIEFING, CANCELLED
@@ -60,10 +63,19 @@ class ServiceTurns:
         self._unlock = unlock
         self._agent = agent
         self._thread_of = thread_of
+        self._providers = ProviderTurns(store)
 
     async def leads(self, session: ConversationSession, text: str) -> str | None:
         """Once a request is open, every message is the agent's, without a
-        reading model: one model call per message (as the matchmaker)."""
+        reading model: one model call per message (as the matchmaker). A
+        designer asked for his proposal is answered by the rules alone."""
+        if (
+            session.flow is FlowName.SERVICE_PROVIDER
+            and session.context.get("next_question") == PROPOSAL_KEY
+            and session.user_id is not None
+            and text.strip()
+        ):
+            return "SERVICE_PROVIDER" if await self._providers.leads(session.user_id) else None
         if (
             self._agent is None
             or not text.strip()
@@ -75,6 +87,8 @@ class ServiceTurns:
         return "SERVICE_REQUEST" if request is not None else None
 
     async def apply(self, turn: PlugTurn, desk: PlugDesk) -> TurnOutcome:
+        if turn.flow is FlowName.SERVICE_PROVIDER:
+            return await self._providers.apply(turn, desk)
         user, lang = turn.session.user_id, turn.language
         request = await self._store.open_request_of(user) if user is not None else None
         offered = [s for s in await self._store.services(active_only=True) if s.key in LED]

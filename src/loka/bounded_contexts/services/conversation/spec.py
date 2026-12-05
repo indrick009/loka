@@ -13,10 +13,13 @@ RULES = (
     " Prestation de service: someone who wants graphic work done by idia's "
     "designers — a flyer, a poster, a photo restored or retouched, a wedding or "
     "funeral programme, an invitation card, a logo — is SERVICE_REQUEST; 'need' is "
-    "what they want, in their words. Their photos for it are COLLECT_MEDIA."
+    "what they want, in their words. Their photos for it are COLLECT_MEDIA. A "
+    "graphic designer who wants to work for idia, or a provider sending or asking "
+    "about a proposal for a request (a reference such as D-3F9A), is "
+    "SERVICE_PROVIDER; 'provider_name' is the name he gives for himself or his studio."
 )
 
-ENTITIES: dict[str, Any] = {"need": {"type": "string"}}
+ENTITIES: dict[str, Any] = {"need": {"type": "string"}, "provider_name": {"type": "string"}}
 
 
 def validate(entities: dict[str, Any], flow: FlowName) -> ExtractedFacts:
@@ -24,6 +27,9 @@ def validate(entities: dict[str, Any], flow: FlowName) -> ExtractedFacts:
     need = text_of(entities.get("need"))
     if need:
         facts["need"] = need
+    name = text_of(entities.get("provider_name"))
+    if name:
+        facts["provider_name"] = name
     return ExtractedFacts(facts=facts, rejected=rejected)
 
 
@@ -34,10 +40,17 @@ SERVICES = DomainSpec(
             "someone who wants work done by idia's providers: a design (flyer, poster, "
             "photo restored, wedding or funeral programme, logo…)"
         ),
+        FlowName.SERVICE_PROVIDER: (
+            "a graphic designer joining idia's providers, or sending his proposal "
+            "for a client's request"
+        ),
     },
     # No form: the service agent asks what the need lacks, in its own words.
-    forms={FlowName.SERVICE_REQUEST: ()},
-    opening_intents={"SERVICE_REQUEST": FlowName.SERVICE_REQUEST},
+    forms={FlowName.SERVICE_REQUEST: (), FlowName.SERVICE_PROVIDER: ()},
+    opening_intents={
+        "SERVICE_REQUEST": FlowName.SERVICE_REQUEST,
+        "SERVICE_PROVIDER": FlowName.SERVICE_PROVIDER,
+    },
     intents=frozenset({"COLLECT_MEDIA"}),
     rules=RULES,
     entities=ENTITIES,
@@ -48,6 +61,11 @@ SERVICES = DomainSpec(
             r"\b(flyers?|affiches?|logo|carte d invitation|faire part|"
             r"programme (de |du |d )?(mariage|deuil|obseques|funerailles)|"
             r"(restaurer|retoucher|renover) (une |ma |la |cette )?photo)\b"
+        ),
+        "SERVICE_PROVIDER": (
+            r"\b(je suis (un |une )?(graphiste|designer|infographiste)|"
+            r"devenir prestataire|travailler (avec|pour) idia comme (graphiste|designer)|"
+            r"d (?=[a-f]*[0-9])[0-9a-f]{4})\b"
         ),
     },
 )

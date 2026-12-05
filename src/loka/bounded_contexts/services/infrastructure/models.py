@@ -62,7 +62,7 @@ class DesignProposalRow(Base):
     request_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False, index=True)
     provider_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
     original_key: Mapped[str] = mapped_column(String(255), nullable=False)
-    preview_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    preview_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 

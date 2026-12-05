@@ -63,7 +63,7 @@ def upgrade() -> None:
         sa.Column("request_id", _UUID, nullable=False, index=True),
         sa.Column("provider_id", _UUID, nullable=False),
         sa.Column("original_key", sa.String(255), nullable=False),
-        sa.Column("preview_key", sa.String(255), nullable=False),
+        sa.Column("preview_key", sa.String(255), nullable=True),
         sa.Column("received_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("request_id", "provider_id"),
     )

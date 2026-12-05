@@ -36,9 +36,10 @@ MAX_ATTACHMENTS = 10
 class Proposal:
     proposal_id: uuid.UUID
     provider_id: uuid.UUID
-    # The file as the provider sent it, and the reduced, watermarked copy.
+    # The file as the provider sent it, and the reduced, watermarked copy
+    # the client sees (made at step 4).
     original_key: str
-    preview_key: str
+    preview_key: str | None
     received_at: datetime
 
 
@@ -85,6 +86,11 @@ class DesignRequest:
             price_xaf=price_xaf,
             created_at=now,
         )
+
+    @property
+    def reference(self) -> str:
+        """What a provider writes to say which request his file answers."""
+        return f"D-{self.request_id.hex[:4].upper()}"
 
     @property
     def deadline(self) -> datetime | None:
@@ -138,14 +144,22 @@ class DesignRequest:
             and len(self.proposals) < MAX_PROPOSALS
         )
 
+    def answered_by(self, provider_id: uuid.UUID) -> bool:
+        return any(p.provider_id == provider_id for p in self.proposals)
+
     def receive(
-        self, provider_id: uuid.UUID, *, original_key: str, preview_key: str, now: datetime
+        self,
+        provider_id: uuid.UUID,
+        *,
+        original_key: str,
+        preview_key: str | None,
+        now: datetime,
     ) -> Proposal:
         if not self.takes_proposals(now):
             raise InvalidStateTransition(
                 "this request takes no more proposals", context={"request": str(self.request_id)}
             )
-        if any(p.provider_id == provider_id for p in self.proposals):
+        if self.answered_by(provider_id):
             raise DomainError("one proposal per provider", context={"provider": str(provider_id)})
         proposal = Proposal(uuid.uuid4(), provider_id, original_key, preview_key, now)
         self.proposals.append(proposal)
@@ -183,6 +197,23 @@ class Provider:
     service_keys: tuple[str, ...]
     active: bool
     created_at: datetime
+
+    @classmethod
+    def join(
+        cls, user_id: uuid.UUID, *, name: str, service_keys: tuple[str, ...], now: datetime
+    ) -> Provider:
+        """Registered on WhatsApp, waiting for the owner: a provider receives
+        the clients' briefs and photos, so the owner lets each one in."""
+        if not service_keys:
+            raise DomainError("a provider offers at least one service")
+        return cls(
+            provider_id=uuid.uuid4(),
+            user_id=user_id,
+            name=" ".join(name.split())[:80] or "Prestataire",
+            service_keys=service_keys,
+            active=False,
+            created_at=now,
+        )
 
     def offers(self, service_key: str) -> bool:
         return self.active and service_key in self.service_keys

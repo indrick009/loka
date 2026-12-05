@@ -48,6 +48,8 @@ class FlowName(StrEnum):
     BOOKING_TRIP = "BOOKING_TRIP"
     # « Prestation de service »: a design request, led by its agent.
     SERVICE_REQUEST = "SERVICE_REQUEST"
+    # A designer: joins idia's providers, sends his proposals (5 Dec 2026).
+    SERVICE_PROVIDER = "SERVICE_PROVIDER"
 
 
 class FlowStep(StrEnum):

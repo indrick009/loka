@@ -6,10 +6,13 @@
     python -m loka.interfaces.cli.services on KEY
     python -m loka.interfaces.cli.services off KEY
     python -m loka.interfaces.cli.services provider +2376XXXXXXXX --name "Nom" --services design
+    python -m loka.interfaces.cli.services providers
     python -m loka.interfaces.cli.services owed
 
 A service is added switched off and turned on once its flow is ready; a
-service switched off is never proposed. ``owed`` lists what idia owes each
+service switched off is never proposed. ``providers`` lists the providers, the
+ones who joined on WhatsApp and wait for the owner too; ``provider`` lets one in
+(or registers him), the name kept when not given. ``owed`` lists what idia owes each
 provider: nothing is paid out yet.
 """
 
@@ -86,6 +89,14 @@ async def _command(
     if args.command == "provider":
         await _provider(store, session, args, now)
         return
+    if args.command == "providers":
+        for provider in await store.all_providers():
+            phone = await _phone_of(session, provider.user_id)
+            print(
+                f"{'ON ' if provider.active else 'attente'} {phone or '?':<14} "
+                f"{provider.name:<24} {', '.join(provider.service_keys)}"
+            )
+        return
     if args.command == "owed":
         owed = await store.owed()
         if not owed:
@@ -105,17 +116,31 @@ async def _provider(
         if await store.service(key) is None:
             raise SystemExit(f"no service {key}")
     known = await store.provider_of(user_id)
+    name = args.name or (known.name if known else "")
+    if not name:
+        raise SystemExit("--name is needed for a new provider")
     await store.save_provider(
         Provider(
             provider_id=known.provider_id if known else uuid.uuid4(),
             user_id=user_id,
-            name=args.name,
+            name=name,
             service_keys=keys,
             active=True,
             created_at=known.created_at if known else now,
         )
     )
-    print(f"provider {args.name}: {', '.join(keys)}")
+    print(f"provider {name}: {', '.join(keys)}, active")
+
+
+async def _phone_of(session: AsyncSession, user_id: uuid.UUID) -> str | None:
+    found = (
+        await session.execute(
+            select(ConversationSessionRow.phone_e164)
+            .where(ConversationSessionRow.user_id == user_id)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    return found if isinstance(found, str) else None
 
 
 async def _user_of(session: AsyncSession, phone: str) -> uuid.UUID | None:
@@ -148,8 +173,9 @@ def main(argv: list[str] | None = None) -> None:
         sub.add_parser(name).add_argument("key")
     provider = sub.add_parser("provider")
     provider.add_argument("phone")
-    provider.add_argument("--name", required=True)
-    provider.add_argument("--services", required=True, help="keys, comma separated")
+    provider.add_argument("--name", default="")
+    provider.add_argument("--services", default="design", help="keys, comma separated")
+    sub.add_parser("providers")
     sub.add_parser("owed")
     asyncio.run(_run(parser.parse_args(argv)))
 
