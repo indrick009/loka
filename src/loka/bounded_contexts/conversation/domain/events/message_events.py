@@ -111,6 +111,9 @@ class WhatsAppMessageSendRequested(DomainEvent):
     question_key: str | None = None
     text: str | None = None
     media_object_key: str | None = None
+    # With ``media_object_key``: sent as a file of this name, not as a photo,
+    # so WhatsApp keeps its full quality (a chosen design, 5 Dec 2026).
+    document_name: str | None = None
     intent: str | None = None
     language: str = "fr"
     answering: str | None = None
@@ -138,6 +141,7 @@ class WhatsAppMessageSendRequested(DomainEvent):
             "question_key": self.question_key,
             "text": self.text,
             "media_object_key": self.media_object_key,
+            "document_name": self.document_name,
             "intent": self.intent,
             "language": self.language,
         }

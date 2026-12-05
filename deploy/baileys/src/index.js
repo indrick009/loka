@@ -15,6 +15,7 @@
  *   GET  /qr      page showing the pairing QR code
  *   POST /send    {"to": "6xxxxxxxxx", "text": "..."}
  *                 {"to": "...", "image": "<base64|url>", "caption": "..."}
+ *                 {"to": "...", "document": "<url>", "filename": "...", "caption": "..."}
  *                 {"to": "...", "location": {"latitude": .., "longitude": ..}}
  *   POST /logout  unlinks the session so a new QR can be scanned
  */
@@ -610,7 +611,7 @@ app.get('/qr', async (_req, res) => {
 });
 
 app.post('/send', async (req, res) => {
-  const { to, text, image, caption, location, contact } = req.body || {};
+  const { to, text, image, caption, location, contact, document, filename } = req.body || {};
   if (!to) {
     res.status(400).json({ error: 'to is required' });
     return;
@@ -618,7 +619,7 @@ app.post('/send', async (req, res) => {
   // D3's outbound half: this accepted only {to, text}, so the platform could
   // never answer with a listing photo or with the lodging's position — which
   // is the thing the 1 000 FCFA unlock pays for.
-  const content = outboundContent({ text, image, caption, location, contact });
+  const content = outboundContent({ text, image, caption, location, contact, document, filename });
   if (!content) {
     res.status(400).json({ error: 'one of text, image, location or contact is required' });
     return;
@@ -647,7 +648,7 @@ app.post('/send', async (req, res) => {
  * accepted because the caller knows which it has and this transport should not
  * make it fetch its own object twice.
  */
-function outboundContent({ text, image, caption, location, contact }) {
+function outboundContent({ text, image, caption, location, contact, document, filename }) {
   if (location && Number.isFinite(Number(location.latitude))) {
     return {
       location: {
@@ -669,6 +670,16 @@ function outboundContent({ text, image, caption, location, contact }) {
       `TEL;type=CELL;type=VOICE;waid=${digits}:+${digits}\n` +
       'END:VCARD';
     return { contacts: { displayName: name, contacts: [{ vcard }] } };
+  }
+  if (typeof document === 'string' && /^https?:\/\//i.test(document)) {
+    // A file, full quality: a chosen design is never recompressed as a photo.
+    const name = filename ? String(filename) : 'idia';
+    return {
+      document: { url: document },
+      fileName: name,
+      mimetype: /\.pdf$/i.test(name) ? 'application/pdf' : /\.png$/i.test(name) ? 'image/png' : 'image/jpeg',
+      caption: caption ? String(caption) : undefined,
+    };
   }
   if (typeof image === 'string' && image.trim()) {
     const body = /^https?:\/\//i.test(image)

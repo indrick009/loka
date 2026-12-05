@@ -14,7 +14,8 @@
  *
  *   GET  /health  liveness plus pairing state
  *   GET  /qr      the pairing QR code
- *   POST /send    {to, text} | {to, image, caption} | {to, location} | {to, contact}
+ *   POST /send    {to, text} | {to, image, caption} | {to, document, filename, caption}
+ *                 | {to, location} | {to, contact}
  *   POST /logout  unlink, so a new QR can be scanned
  */
 

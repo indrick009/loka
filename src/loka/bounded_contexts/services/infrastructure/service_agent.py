@@ -40,6 +40,10 @@ _RULES = (
     "du message, qui disent ce oui ; phone = le numéro qu'il donne pour payer, sinon "
     "null (son numéro WhatsApp). Une question ou une hésitation n'est pas un oui.\n"
     "- cancel : il renonce clairement à sa demande ; member_words = ses mots exacts.\n"
+    "- choose : il dit quelle proposition il prend ; number = son numéro (les aperçus "
+    "sont numérotés dans l'ordre reçu), member_words = ses mots exacts. Ne choisis "
+    "jamais à sa place : s'il hésite, laisse-le regarder les aperçus ; tant qu'il n'a "
+    "pas choisi, il n'a pas l'original.\n"
     "Un outil répond ce qu'il a fait et 'a_dire' : ce qu'idia doit lui dire maintenant. "
     "Dis-le dans TA réponse, avec tes mots, sans rien en perdre ; un refus ('fait' faux) "
     "dit pourquoi : réponds en conséquence, sans inventer.\n"
@@ -114,6 +118,12 @@ def _register(agent: Agent[_Deps, str]) -> None:
         """
         async with ctx.deps.lock:
             return await ctx.deps.actions.pay(member_words, phone)
+
+    @agent.tool
+    async def choose(ctx: RunContext[_Deps], number: int, member_words: str) -> dict[str, Any]:
+        """He picks a proposal by its number; member_words = his exact words."""
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.choose(number, member_words)
 
     @agent.tool
     async def cancel(ctx: RunContext[_Deps], member_words: str) -> dict[str, Any]:

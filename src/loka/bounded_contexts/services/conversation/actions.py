@@ -21,11 +21,13 @@ from loka.bounded_contexts.services.domain.design import (
     AWAITING_PAYMENT,
     BRIEFING,
     MAX_PROPOSALS,
+    OPEN,
     DesignRequest,
+    Proposal,
 )
 from loka.bounded_contexts.services.domain.store import ServicesStore
 from loka.shared.domain.errors import DomainError
-from loka.shared.domain.pricing import fcfa, service_price
+from loka.shared.domain.pricing import PROVIDER_SHARE_PERCENT, fcfa, service_price
 
 DESIGN = "design"
 
@@ -44,6 +46,8 @@ class ServiceActions:
         self.request = request
         self.done: list[str] = []
         self.refused: list[str] = []
+        # The proposal he chose this turn: its original goes out after the reply.
+        self.chosen: Proposal | None = None
 
     async def note_brief(self, brief: str) -> dict[str, Any]:
         brief = " ".join((brief or "").split())
@@ -133,6 +137,32 @@ class ServiceActions:
         await self._store.save_request(request)
         return self._report("cancel", "demande annulée", "confirme que c'est annulé")
 
+    async def choose(self, number: int, member_words: str) -> dict[str, Any]:
+        request = self.request
+        if request is None or request.status != OPEN:
+            return self._refuse("choose", "aucune proposition à choisir")
+        count = len(request.proposals)
+        if count == 0:
+            return self._refuse("choose", "aucune proposition reçue pour l'instant")
+        if not 1 <= number <= count:
+            return self._refuse("choose", f"il y a {count} proposition(s) : de 1 à {count}")
+        if not _said(member_words, self._turn.text):
+            # His choice is taken only on his own words, as a payment.
+            return self._refuse("choose", "ses mots ne sont pas dans son message")
+        proposal = request.proposals[number - 1]
+        earning = request.choose(
+            proposal.proposal_id, share_percent=PROVIDER_SHARE_PERCENT, now=self._turn.now
+        )
+        await self._store.save_request(request)
+        await self._store.record_earning(earning)
+        self.chosen = proposal
+        return self._report(
+            "choose",
+            f"proposition {number} choisie ; l'original part en fichier juste après ce message",
+            "confirme son choix ; dis que le fichier en pleine qualité, sans filigrane, "
+            "arrive juste après ce message ; remercie-le",
+        )
+
     async def attach(self, media_key: str) -> int:
         """A photo for the designers, kept by the code; the count after it."""
         request = await self._open()
@@ -176,6 +206,17 @@ def _phone(raw: str) -> str | None:
     return f"+237{digits[-9:]}" if len(digits) >= 9 else None
 
 
+def _open_state(request: DesignRequest) -> str:
+    count = len(request.proposals)
+    if count == 0:
+        return "payé : la demande est chez nos designers, aucune proposition reçue encore"
+    return (
+        f"payé ; {count} proposition(s) reçue(s) sur {MAX_PROPOSALS} au plus, ses aperçus "
+        f"numérotés de 1 à {count} lui ont été envoyés ; il doit en choisir une pour "
+        "recevoir l'original"
+    )
+
+
 def request_facts(request: DesignRequest | None, *, service_name: str) -> str:
     """The request as the agent is told it: facts, never a sentence."""
     if request is None:
@@ -187,7 +228,8 @@ def request_facts(request: DesignRequest | None, *, service_name: str) -> str:
             if request.payer_phone
             else "prix annoncé, attend son accord pour payer"
         ),
-    }.get(request.status, "payé : la demande est chez nos designers")
+        OPEN: _open_state(request),
+    }.get(request.status, "livrée")
     photos = f"{len(request.attachments)} photo(s) jointe(s)" if request.attachments else "aucune"
     return (
         f"service : {service_name} ; besoin : {request.brief or 'pas encore dit'} ; "

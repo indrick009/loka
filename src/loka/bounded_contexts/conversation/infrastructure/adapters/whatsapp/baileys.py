@@ -42,6 +42,10 @@ class BaileysChannel(Delivery):
             body = {"to": to, "image": image_url, "caption": text}
         await post(self._client, "/send", body)
 
+    async def _document(self, to: str, caption: str, url: str, name: str) -> None:
+        body = {"to": to, "document": url, "filename": name, "caption": caption}
+        await post(self._client, "/send", body)
+
     async def _card(self, to: str, contact: ContactCard) -> None:
         card = {"name": contact.name, "phone": contact.phone}
         await post(self._client, "/send", {"to": to, "contact": card})

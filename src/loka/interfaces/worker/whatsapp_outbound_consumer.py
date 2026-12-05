@@ -337,6 +337,13 @@ class WhatsAppOutboundConsumer(ConsumerBase):
         # A photo, when the message names one, is sent with the sentence as its
         # caption: the tenant reads what was found and sees it in one message.
         image_url = await self._image_url(_optional_str(metadata, "media_object_key"))
+        document = None
+        document_name = _optional_str(metadata, "document_name")
+        if document_name:
+            if image_url is None:
+                # The file is the whole message: never the caption alone.
+                raise RetryableHandlerError("the document could not be presigned")
+            document, image_url = (image_url, document_name), None
 
         # A conversation may not answer faster than the platform can absorb its
         # own traffic; the counter is best-effort, never a correctness guard.
@@ -349,7 +356,9 @@ class WhatsAppOutboundConsumer(ConsumerBase):
             )
 
         rich = RichReply.from_dict(metadata.get("rich"))
-        await self._channel.send(to=recipient, text=text, image_url=image_url, rich=rich)
+        await self._channel.send(
+            to=recipient, text=text, image_url=image_url, rich=rich, document=document
+        )
         await self._record_sent(
             event_id=body.get("event_id"), session_id=session_id, recipient=recipient, text=text
         )

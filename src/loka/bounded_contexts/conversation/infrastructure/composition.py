@@ -90,6 +90,7 @@ from loka.bounded_contexts.payment.infrastructure.mobile_money import MobileMone
 from loka.bounded_contexts.payment.infrastructure.unlock_store import SqlAlchemyUnlockStore
 from loka.bounded_contexts.services.conversation.turns import ServiceTurns
 from loka.bounded_contexts.services.domain.service_agent import ServiceLine
+from loka.bounded_contexts.services.infrastructure.preview import WatermarkPreviews
 from loka.bounded_contexts.services.infrastructure.service_agent import PydanticServiceAgent
 from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
 from loka.shared.application.context import current_context
@@ -438,6 +439,7 @@ def domain_turns(uow: SqlAlchemyUnitOfWork, settings: Settings) -> dict[str, Any
             unlock=unlock,
             agent=service_agent(settings, record),
             thread_of=service_thread,
+            previews=WatermarkPreviews(S3MediaStorage(settings.object_storage)),
         ),
         "booking": BookingTurns(
             SqlAlchemyBookingStore(uow.session),

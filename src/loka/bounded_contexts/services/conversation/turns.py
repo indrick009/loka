@@ -9,6 +9,7 @@ by the code for the designers, whatever the model says. A designer's own thread
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Awaitable, Callable
 
@@ -29,11 +30,13 @@ from loka.bounded_contexts.services.conversation.actions import (
     ServiceActions,
     request_facts,
 )
+from loka.bounded_contexts.services.conversation.delivery import deliver
 from loka.bounded_contexts.services.conversation.dispatch import PROPOSAL_KEY
 from loka.bounded_contexts.services.conversation.provider_turns import ProviderTurns
 from loka.bounded_contexts.services.conversation.spec import SERVICES
 from loka.bounded_contexts.services.domain.catalogue import Service
-from loka.bounded_contexts.services.domain.design import BRIEFING, CANCELLED
+from loka.bounded_contexts.services.domain.design import BRIEFING, CANCELLED, DELIVERED, OPEN
+from loka.bounded_contexts.services.domain.preview import PreviewMaker
 from loka.bounded_contexts.services.domain.service_agent import (
     ServiceAgent,
     ServiceLine,
@@ -46,6 +49,8 @@ from loka.shared.domain.pricing import fcfa, service_price
 from loka.shared.infrastructure.conversation_log import journal
 
 REQUEST_KEY = SERVICES.question_key("request")
+# Without a model, a choice is a bare number: « 2 », « la 3 », « numéro 1 ».
+_NUMBER = re.compile(r"^\D{0,12}\b([1-9])\b\D{0,12}$")
 # The services whose conversation is built; places comes at step 5.
 LED = frozenset({DESIGN})
 
@@ -58,12 +63,13 @@ class ServiceTurns:
         unlock: UnlockContact | None,
         agent: ServiceAgent | None,
         thread_of: Callable[[uuid.UUID], Awaitable[list[ServiceLine]]] | None,
+        previews: PreviewMaker | None = None,
     ) -> None:
         self._store = store
         self._unlock = unlock
         self._agent = agent
         self._thread_of = thread_of
-        self._providers = ProviderTurns(store)
+        self._providers = ProviderTurns(store, previews)
 
     async def leads(self, session: ConversationSession, text: str) -> str | None:
         """Once a request is open, every message is the agent's, without a
@@ -113,7 +119,9 @@ class ServiceTurns:
         )
         said = reply or await self._by_rules(actions, turn, text, photos)
         current = actions.request
-        if current is None or current.status == CANCELLED:
+        if current is not None and actions.chosen is not None:
+            await deliver(self._store, desk, current, now=turn.now)
+        if current is None or current.status in (CANCELLED, DELIVERED):
             return await self._close(turn, desk, said, voiced=reply is None)
         await desk.settle(turn, step=FlowStep.COLLECT_FIELD, question_key=REQUEST_KEY)
         return say(said, question=REQUEST_KEY, step=FlowStep.COLLECT_FIELD, voiced=reply is None)
@@ -134,6 +142,11 @@ class ServiceTurns:
             return fallback.not_open(lang)
         if photos:
             return fallback.photo_kept(photos, lang)
+        number = _NUMBER.match(text)
+        if request.status == OPEN and request.proposals and number:
+            await actions.choose(int(number.group(1)), text)
+            if actions.chosen is not None:
+                return fallback.chosen(lang)
         if request.status == BRIEFING:
             return fallback.tell_more(lang)
         return fallback.waiting(lang)

@@ -637,11 +637,18 @@ class WhatsAppChannel(Protocol):
     """The port every WhatsApp provider implements (``infrastructure/adapters/whatsapp``).
 
     ``rich`` is shown as richly as the provider allows; ``text`` always
-    stands on its own.
+    stands on its own. ``document`` — ``(url, file name)`` — sends a file
+    instead of a photo, ``text`` as its caption.
     """
 
     async def send(
-        self, *, to: str, text: str, image_url: str | None = None, rich: RichReply | None = None
+        self,
+        *,
+        to: str,
+        text: str,
+        image_url: str | None = None,
+        rich: RichReply | None = None,
+        document: tuple[str, str] | None = None,
     ) -> None: ...
 
     async def aclose(self) -> None: ...

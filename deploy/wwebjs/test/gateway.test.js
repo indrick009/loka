@@ -103,6 +103,13 @@ test('each /send body becomes the matching WhatsApp Web content', async () => {
   const photo = await outboundContent({ to: '1', image: 'https://s/x.jpg', caption: 'Studio' }, kit);
   assert.deepEqual(photo.content, { url: 'https://s/x.jpg' });
   assert.equal(photo.options.caption, 'Studio');
+  const file = await outboundContent(
+    { to: '1', document: 'https://s/p.pdf', filename: 'idia-D-3F9A.pdf', caption: 'Voici' },
+    kit,
+  );
+  assert.equal(file.content.filename, 'idia-D-3F9A.pdf');
+  assert.equal(file.options.sendMediaAsDocument, true);
+  assert.equal(file.options.caption, 'Voici');
   const pin = await outboundContent({ to: '1', location: { latitude: 3.8, longitude: 11.5, label: 'Bastos' } }, kit);
   assert.equal(pin.content.options.name, 'Bastos');
   const card = await outboundContent({ to: '1', contact: { name: 'Paul', phone: '+237 6 99' } }, kit);

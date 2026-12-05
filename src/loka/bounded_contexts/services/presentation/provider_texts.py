@@ -98,6 +98,18 @@ def not_a_file(language: str) -> str:
     return "Send your proposal as an image or a PDF, with the request's reference as the caption."
 
 
+def unreadable(language: str) -> str:
+    if _fr(language):
+        return (
+            "Je n'arrive pas à ouvrir ce fichier. Renvoie-le en JPG, PNG ou PDF, avec "
+            "la référence de la demande en légende."
+        )
+    return (
+        "I cannot open this file. Send it again as a JPG, PNG or PDF, with the "
+        "reference as the caption."
+    )
+
+
 def open_requests(references: list[str], language: str) -> str:
     listed = ", ".join(references)
     if _fr(language):

@@ -54,9 +54,19 @@ class Delivery:
     """The order every channel keeps: the sentence, then the card, then the pin."""
 
     async def send(
-        self, *, to: str, text: str, image_url: str | None = None, rich: RichReply | None = None
+        self,
+        *,
+        to: str,
+        text: str,
+        image_url: str | None = None,
+        rich: RichReply | None = None,
+        document: tuple[str, str] | None = None,
     ) -> None:
-        await self._main(to, text, image_url, rich)
+        if document is not None:
+            url, name = document
+            await self._document(to, text, url, name)
+        else:
+            await self._main(to, text, image_url, rich)
         if rich is None:
             return
         # Best effort: the sentence already holds the number and the map link,
@@ -72,6 +82,9 @@ class Delivery:
     async def _main(
         self, to: str, text: str, image_url: str | None, rich: RichReply | None
     ) -> None:
+        raise NotImplementedError
+
+    async def _document(self, to: str, caption: str, url: str, name: str) -> None:
         raise NotImplementedError
 
     async def _card(self, to: str, contact: ContactCard) -> None:

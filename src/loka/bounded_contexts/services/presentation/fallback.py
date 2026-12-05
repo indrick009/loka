@@ -37,6 +37,12 @@ def photo_kept(count: int, language: str) -> str:
     return f"Photo received ({count}), I am keeping it for the designers."
 
 
+def chosen(language: str) -> str:
+    if _fr(language):
+        return "C'est noté, je t'envoie l'original en pleine qualité juste après ce message."
+    return "Noted, I am sending you the original in full quality right after this message."
+
+
 def waiting(language: str) -> str:
     """Paid, or the payment asked: nothing to do but wait."""
     if _fr(language):

@@ -58,6 +58,7 @@ class ConversationDesk:
         media_object_key: str | None = None,
         delay_seconds: float = 0,
         voiced: bool = True,
+        document_name: str | None = None,
     ) -> bool:
         """Write to another user, on the thread he last used. ``False`` when he has none.
 
@@ -66,7 +67,8 @@ class ConversationDesk:
         exact copy: a person's card, a menu, an amount, a contact, a link, a
         ticket, another member's own words.
 
-        With ``media_object_key`` the stored image goes out, ``text`` as its caption.
+        With ``media_object_key`` the stored image goes out, ``text`` as its caption;
+        with ``document_name`` too, it goes as a file of that name, full quality.
         ``delay_seconds`` holds it back, so a photo follows the list it illustrates.
         """
         session = await self._sessions.latest_by_user(user_id)
@@ -95,6 +97,7 @@ class ConversationDesk:
                     question_key=steer.question_key if steer else None,
                     text=text,
                     media_object_key=media_object_key,
+                    document_name=document_name,
                     intent="NOTIFY",
                     language=session.language,
                     answering=WRITES_FIRST if voiced and text else None,

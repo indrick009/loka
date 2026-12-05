@@ -43,6 +43,8 @@ class ServiceActions(Protocol):
 
     async def cancel(self, member_words: str) -> dict[str, Any]: ...
 
+    async def choose(self, number: int, member_words: str) -> dict[str, Any]: ...
+
 
 class ServiceAgent(Protocol):
     async def conduct(self, situation: ServiceSituation, actions: ServiceActions) -> str | None:

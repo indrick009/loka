@@ -2,7 +2,8 @@
 
 // One POST /send body, as what client.sendMessage takes. Same body as
 // deploy/baileys accepts (adapters/whatsapp/baileys.py builds it): text, an
-// image with its caption, a pin, or a contact card.
+// image with its caption, a document (a file, with its name), a pin, or a
+// contact card.
 
 const { digitsOf } = require('./inbound');
 
@@ -24,7 +25,7 @@ function vcardOf(contact) {
  * testable without a browser.
  */
 async function outboundContent(body, { MessageMedia, Location }) {
-  const { text, image, caption, location, contact } = body || {};
+  const { text, image, caption, location, contact, document, filename } = body || {};
   if (location && Number.isFinite(Number(location.latitude))) {
     const options = {};
     if (location.label) options.name = String(location.label);
@@ -36,6 +37,14 @@ async function outboundContent(body, { MessageMedia, Location }) {
   }
   if (contact && contact.phone) {
     return { content: vcardOf(contact), options: { parseVCards: true } };
+  }
+  if (typeof document === 'string' && /^https?:\/\//i.test(document)) {
+    // A file, full quality: a chosen design is never recompressed as a photo.
+    const media = await MessageMedia.fromUrl(document, { unsafeMime: true });
+    if (filename) media.filename = String(filename);
+    const options = { sendMediaAsDocument: true };
+    if (caption) options.caption = String(caption);
+    return { content: media, options };
   }
   if (typeof image === 'string' && image.trim()) {
     const media = /^https?:\/\//i.test(image)

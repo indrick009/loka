@@ -21,6 +21,7 @@ from loka.bounded_contexts.conversation.infrastructure.adapters.whatsapp.deliver
     Delivery,
     post,
 )
+from loka.shared.infrastructure.broker.consumer import RetryableHandlerError
 from loka.shared.infrastructure.config.settings import Settings
 from loka.shared.infrastructure.logging import get_logger
 
@@ -51,6 +52,18 @@ class CloudApiChannel(Delivery):
     ) -> None:
         image = await self._uploaded(image_url) if image_url else None
         await post(self._client, "/messages", _addressed(to, cloud_content(text, image, rich)))
+
+    async def _document(self, to: str, caption: str, url: str, name: str) -> None:
+        uploaded = await self._uploaded(url)
+        if uploaded is None:
+            # Never the words alone: the file is the whole message.
+            raise RetryableHandlerError("the document could not be uploaded to Meta")
+        document: dict[str, Any] = {**uploaded, "filename": name}
+        if caption:
+            document["caption"] = caption
+        await post(
+            self._client, "/messages", _addressed(to, {"type": "document", "document": document})
+        )
 
     async def _uploaded(self, url: str) -> dict[str, str] | None:
         """The photo uploaded to Meta, as ``{"id": …}``; ``None`` sends the words alone.

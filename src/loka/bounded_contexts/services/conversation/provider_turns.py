@@ -19,8 +19,10 @@ from loka.bounded_contexts.conversation.application.use_cases.analyse_conversati
 )
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import FlowStep
 from loka.bounded_contexts.services.conversation.actions import DESIGN
+from loka.bounded_contexts.services.conversation.delivery import show_proposal
 from loka.bounded_contexts.services.conversation.dispatch import ANSWERING_KEY, PROPOSAL_KEY
 from loka.bounded_contexts.services.domain.design import DesignRequest, Provider
+from loka.bounded_contexts.services.domain.preview import PreviewMaker
 from loka.bounded_contexts.services.domain.store import ServicesStore
 from loka.bounded_contexts.services.presentation import provider_texts as texts
 from loka.shared.domain.pricing import PROVIDER_SHARE_PERCENT
@@ -39,8 +41,9 @@ def reference_in(text: str | None) -> str | None:
 
 
 class ProviderTurns:
-    def __init__(self, store: ServicesStore) -> None:
+    def __init__(self, store: ServicesStore, previews: PreviewMaker | None = None) -> None:
         self._store = store
+        self._previews = previews
 
     async def leads(self, user_id: uuid.UUID) -> bool:
         """His words on a request go straight to these rules, no reading model."""
@@ -89,8 +92,16 @@ class ProviderTurns:
                 target = unanswered[0]
         if target is None:
             return await self._close(turn, desk, texts.nothing_to_answer(lang))
-        target.receive(provider.provider_id, original_key=media, preview_key=None, now=turn.now)
+        preview = None
+        if self._previews is not None:
+            preview = await self._previews.make(media, request_id=target.request_id)
+            if preview is None:
+                return await self._ask(turn, desk, texts.unreadable(lang))
+        proposal = target.receive(
+            provider.provider_id, original_key=media, preview_key=preview, now=turn.now
+        )
         await self._store.save_request(target)
+        await show_proposal(desk, target, proposal, now=turn.now)
         journal(
             "service_proposal",
             str(provider.user_id),
