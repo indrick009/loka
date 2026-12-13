@@ -12,6 +12,8 @@ server's ``.env`` and takes effect at the next restart, with no code change:
     PRICES__SERVICE_<KEY>_XAF   a service of « Prestation de service »
                                 (PRICES__SERVICE_DESIGN_XAF: any design request)
     PRICES__PROVIDER_SHARE_PERCENT what the chosen provider earns of it
+    PRICES__WEBSITE_DEPOSIT_PERCENT the part of a website's quote paid before work
+    PRICES__WEBSITE_DEV_SHARE_PERCENT what the developer earns of his quote
     PRICES__PROMO               shown next to the unlock prices (« promo -50 % »);
                                 empty, nothing is shown
 
@@ -42,6 +44,12 @@ AGENCY_SEAT_XAF = _amount("AGENCY_SEAT_XAF", 200)
 PROMO = os.environ.get("PRICES__PROMO", "promo -50 %").strip()
 # The provider's share of a service's price; idia keeps the rest (4 Dec 2026).
 PROVIDER_SHARE_PERCENT = min(100, _amount("PROVIDER_SHARE_PERCENT", 50))
+# A website is priced by its developer's quote: a deposit before any work, the
+# rest once the site is shown; his share is owed at delivery (13 Dec 2026).
+WEBSITE_DEPOSIT_PERCENT = min(100, _amount("WEBSITE_DEPOSIT_PERCENT", 50))
+WEBSITE_DEV_SHARE_PERCENT = min(100, _amount("WEBSITE_DEV_SHARE_PERCENT", PROVIDER_SHARE_PERCENT))
+# Services priced by a quote, not by a price here.
+QUOTED_SERVICES = frozenset({"website"})
 # A service without its own price here has none: it is not sold.
 _SERVICE_DEFAULTS = {"design": 500}
 

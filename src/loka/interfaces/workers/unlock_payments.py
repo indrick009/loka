@@ -31,7 +31,12 @@ from loka.bounded_contexts.payment.infrastructure.mobile_money import MobileMone
 from loka.bounded_contexts.payment.infrastructure.unlock_store import SqlAlchemyUnlockStore
 from loka.bounded_contexts.services.application.payment import payment_failed, payment_settled
 from loka.bounded_contexts.services.conversation.dispatch import dispatch
+from loka.bounded_contexts.services.conversation.website_relay import (
+    website_paid,
+    website_payment_failed,
+)
 from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
+from loka.bounded_contexts.services.infrastructure.website_store import SqlAlchemyWebsiteStore
 from loka.shared.infrastructure.composition import payment_gateway, unit_of_work
 from loka.shared.infrastructure.config.settings import Settings
 from loka.shared.infrastructure.db.engine import Database
@@ -66,6 +71,7 @@ async def settle_once(database: Database, settings: Settings) -> None:
         desk = ConversationDesk(uow, sessions)
         dating = SqlAlchemyDatingStore(uow.session)
         services = SqlAlchemyServicesStore(uow.session)
+        websites = SqlAlchemyWebsiteStore(uow.session)
         for unlock in await store.pending():
             status = await payments.status(unlock.payment_reference)
             if status in ("FAILED", "EXPIRED"):
@@ -74,6 +80,8 @@ async def settle_once(database: Database, settings: Settings) -> None:
                 if unlock.purpose == SERVICE:
                     # A « Prestation de service »: the request says what to do,
                     # the voice says it (decision of 4 Dec 2026).
+                    if await website_payment_failed(websites, desk, unlock.subject_id, now=now):
+                        continue
                     told = await payment_failed(services, unlock.subject_id)
                     if told:
                         await desk.notify(unlock.payer_user_id, told, now=now)
@@ -89,6 +97,9 @@ async def settle_once(database: Database, settings: Settings) -> None:
             unlock.status = PAID
             await store.save(unlock)
             if unlock.purpose == SERVICE:
+                # A website's deposit or balance (13 Dec 2026), else a design.
+                if await website_paid(websites, services, desk, unlock.subject_id, now=now):
+                    continue
                 told = await payment_settled(services, unlock.subject_id, now=now)
                 if told:
                     await desk.notify(unlock.payer_user_id, told, now=now)

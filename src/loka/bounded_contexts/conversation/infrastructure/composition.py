@@ -90,12 +90,15 @@ from loka.bounded_contexts.payment.infrastructure.mobile_money import MobileMone
 from loka.bounded_contexts.payment.infrastructure.unlock_store import SqlAlchemyUnlockStore
 from loka.bounded_contexts.services.conversation.place_turns import PlaceTurns
 from loka.bounded_contexts.services.conversation.turns import ServiceTurns
+from loka.bounded_contexts.services.conversation.website_turns import WebsiteTurns
 from loka.bounded_contexts.services.domain.service_agent import ServiceLine
 from loka.bounded_contexts.services.infrastructure.place_agent import PydanticPlaceAgent
 from loka.bounded_contexts.services.infrastructure.place_store import SqlAlchemyPlacesStore
 from loka.bounded_contexts.services.infrastructure.preview import WatermarkPreviews
 from loka.bounded_contexts.services.infrastructure.service_agent import PydanticServiceAgent
 from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
+from loka.bounded_contexts.services.infrastructure.website_agent import PydanticWebsiteAgent
+from loka.bounded_contexts.services.infrastructure.website_store import SqlAlchemyWebsiteStore
 from loka.shared.application.context import current_context
 from loka.shared.application.unit_of_work import UnitOfWork
 from loka.shared.infrastructure.ai_usage import RecordUsage
@@ -366,6 +369,15 @@ def service_agent(
     return PydanticServiceAgent(settings.ai, record)
 
 
+def website_agent(
+    settings: Settings, record: RecordUsage | None = None
+) -> PydanticWebsiteAgent | None:
+    """The model that leads a website request; ``None`` without a model."""
+    if not settings.ai.pipeline_enabled or not settings.ai.api_key.get_secret_value():
+        return None
+    return PydanticWebsiteAgent(settings.ai, record)
+
+
 def place_agent(settings: Settings, record: RecordUsage | None = None) -> PydanticPlaceAgent | None:
     """The model that answers a search for a place; ``None`` without a model."""
     if not settings.ai.pipeline_enabled or not settings.ai.api_key.get_secret_value():
@@ -454,6 +466,13 @@ def domain_turns(uow: SqlAlchemyUnitOfWork, settings: Settings) -> dict[str, Any
                 SqlAlchemyServicesStore(uow.session),
                 SqlAlchemyPlacesStore(uow.session),
                 agent=place_agent(settings, record),
+                thread_of=service_thread,
+            ),
+            websites=WebsiteTurns(
+                SqlAlchemyWebsiteStore(uow.session),
+                SqlAlchemyServicesStore(uow.session),
+                unlock=unlock,
+                agent=website_agent(settings, record),
                 thread_of=service_thread,
             ),
         ),

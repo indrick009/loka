@@ -21,15 +21,19 @@ from loka.bounded_contexts.conversation.domain.entities.conversation_session imp
 from loka.bounded_contexts.services.conversation.actions import DESIGN
 from loka.bounded_contexts.services.conversation.delivery import show_proposal
 from loka.bounded_contexts.services.conversation.dispatch import ANSWERING_KEY, PROPOSAL_KEY
+from loka.bounded_contexts.services.conversation.website_dev_turns import WebsiteDevTurns
 from loka.bounded_contexts.services.domain.design import DesignRequest, Provider
 from loka.bounded_contexts.services.domain.preview import PreviewMaker
 from loka.bounded_contexts.services.domain.store import ServicesStore
+from loka.bounded_contexts.services.domain.website import WEBSITE
 from loka.bounded_contexts.services.presentation import provider_texts as texts
 from loka.shared.domain.pricing import PROVIDER_SHARE_PERCENT
 from loka.shared.infrastructure.conversation_log import journal
 
 # « D-3F9A », « d3f9a », « D 3F9A » in a caption.
 _REFERENCE = re.compile(r"\bD[- ]?([0-9A-F]{4})\b", re.IGNORECASE)
+# A web developer says so in his own words, when the reading model did not.
+_DEVELOPER = re.compile(r"\b(d[ée]velopp|dev\b|site|web)", re.IGNORECASE)
 # What a provider may send as a proposal; a picture sent as a file is an IMAGE
 # already (``receive_inbound_message``), so a DOCUMENT here is a PDF.
 FILE_KINDS = frozenset({"IMAGE", "DOCUMENT"})
@@ -41,9 +45,15 @@ def reference_in(text: str | None) -> str | None:
 
 
 class ProviderTurns:
-    def __init__(self, store: ServicesStore, previews: PreviewMaker | None = None) -> None:
+    def __init__(
+        self,
+        store: ServicesStore,
+        previews: PreviewMaker | None = None,
+        websites: WebsiteDevTurns | None = None,
+    ) -> None:
         self._store = store
         self._previews = previews
+        self._websites = websites
 
     async def leads(self, user_id: uuid.UUID) -> bool:
         """His words on a request go straight to these rules, no reading model."""
@@ -59,6 +69,8 @@ class ProviderTurns:
             return await self._join(turn, desk, user)
         if not provider.active:
             return await self._close(turn, desk, texts.waiting_approval(lang))
+        if self._websites is not None and await self._websites.claims(turn, provider):
+            return await self._websites.apply(turn, desk, provider)
         media = turn.facts.get("media_key")
         if not isinstance(media, str) or not media:
             return await self._status(turn, desk, provider)
@@ -125,15 +137,27 @@ class ProviderTurns:
     async def _join(self, turn: PlugTurn, desk: PlugDesk, user: uuid.UUID) -> TurnOutcome:
         named = turn.facts.get("provider_name")
         name = named if isinstance(named, str) and named.strip() else ""
+        said = turn.facts.get("provider_service")
+        developer = said == WEBSITE or (said is None and bool(_DEVELOPER.search(turn.text or "")))
         provider = Provider.join(
             user,
             name=name or f"Prestataire {turn.session.phone.e164[-4:]}",
-            service_keys=(DESIGN,),
+            service_keys=(WEBSITE,) if developer else (DESIGN,),
             now=turn.now,
         )
         await self._store.save_provider(provider)
-        journal("service_provider_joined", str(user), provider=str(provider.provider_id))
-        return await self._close(turn, desk, texts.joined(PROVIDER_SHARE_PERCENT, turn.language))
+        journal(
+            "service_provider_joined",
+            str(user),
+            provider=str(provider.provider_id),
+            services=",".join(provider.service_keys),
+        )
+        joined = (
+            texts.joined_developer(turn.language)
+            if developer
+            else texts.joined(PROVIDER_SHARE_PERCENT, turn.language)
+        )
+        return await self._close(turn, desk, joined)
 
     async def _open_for(self, provider: Provider, turn: PlugTurn) -> list[DesignRequest]:
         requests: list[DesignRequest] = []

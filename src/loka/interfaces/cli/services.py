@@ -5,7 +5,7 @@
         --kind INTERNAL --about "ce que fait le service, pour l'IA"
     python -m loka.interfaces.cli.services on KEY
     python -m loka.interfaces.cli.services off KEY
-    python -m loka.interfaces.cli.services provider +2376XXXXXXXX --name "Nom" --services design
+    python -m loka.interfaces.cli.services provider +2376XXXXXXXX --name "Nom" --services website
     python -m loka.interfaces.cli.services providers
     python -m loka.interfaces.cli.services owed
     python -m loka.interfaces.cli.services place "Nom" --kind café --city Douala \
@@ -38,7 +38,7 @@ from loka.bounded_contexts.services.domain.places import OWNER, Place
 from loka.bounded_contexts.services.infrastructure.place_store import SqlAlchemyPlacesStore
 from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
 from loka.shared.domain.knowledge import market
-from loka.shared.domain.pricing import fcfa, service_price
+from loka.shared.domain.pricing import QUOTED_SERVICES, fcfa, service_price
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import get_settings
 from loka.shared.infrastructure.db.engine import Database
@@ -63,9 +63,12 @@ async def _command(
     if args.command == "list":
         for service in await store.services(active_only=False):
             price = service_price(service.key)
+            cost = fcfa(price) if price else "gratuit"
+            if service.key in QUOTED_SERVICES:
+                cost = "sur devis"
             print(
                 f"{'ON ' if service.active else 'off'} {service.key:<12} {service.name_fr:<16} "
-                f"{service.kind:<8} {fcfa(price) if price else 'gratuit'}"
+                f"{service.kind:<8} {cost}"
             )
         return
     if args.command == "add":

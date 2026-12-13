@@ -82,6 +82,7 @@ from loka.bounded_contexts.services.infrastructure.place_models import (
     PlaceExperienceRow,
     PlaceRow,
 )
+from loka.bounded_contexts.services.infrastructure.website_models import WebsiteRequestRow
 from loka.shared.infrastructure.db.audit import AuditLog
 from loka.shared.infrastructure.db.base import Base
 from loka.shared.infrastructure.db.idempotency import IdempotencyKey, WebhookReplayGuard
@@ -144,4 +145,5 @@ __all__ = [
     "TrustProfileRow",
     "UserRow",
     "WebhookReplayGuard",
+    "WebsiteRequestRow",
 ]

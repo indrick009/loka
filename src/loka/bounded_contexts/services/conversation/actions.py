@@ -92,10 +92,10 @@ class ServiceActions:
         request = self.request
         if request is None or request.status != AWAITING_PAYMENT:
             return self._refuse("pay", "le prix n'a pas encore été annoncé")
-        if not _said(member_words, self._turn.text):
+        if not said(member_words, self._turn.text):
             # A yes is taken only on his own words (the Rencontre rule).
             return self._refuse("pay", "ses mots ne sont pas dans son message")
-        payer = _phone(phone) if phone else self._turn.session.phone.e164
+        payer = phone_e164(phone) if phone else self._turn.session.phone.e164
         if payer is None:
             return self._refuse("pay", "numéro illisible : demande-lui un numéro à 9 chiffres")
         user = self._turn.session.user_id
@@ -128,7 +128,7 @@ class ServiceActions:
         request = self.request
         if request is None:
             return self._refuse("cancel", "aucune demande en cours")
-        if not _said(member_words, self._turn.text):
+        if not said(member_words, self._turn.text):
             return self._refuse("cancel", "ses mots ne sont pas dans son message")
         try:
             request.cancel()
@@ -146,7 +146,7 @@ class ServiceActions:
             return self._refuse("choose", "aucune proposition reçue pour l'instant")
         if not 1 <= number <= count:
             return self._refuse("choose", f"il y a {count} proposition(s) : de 1 à {count}")
-        if not _said(member_words, self._turn.text):
+        if not said(member_words, self._turn.text):
             # His choice is taken only on his own words, as a payment.
             return self._refuse("choose", "ses mots ne sont pas dans son message")
         proposal = request.proposals[number - 1]
@@ -196,12 +196,12 @@ class ServiceActions:
         return {"fait": False, "pourquoi": why}
 
 
-def _said(words: str, message: str | None) -> bool:
+def said(words: str, message: str | None) -> bool:
     words, message = fold(words or "").strip(), fold(message or "")
     return bool(words) and words in message
 
 
-def _phone(raw: str) -> str | None:
+def phone_e164(raw: str) -> str | None:
     digits = re.sub(r"\D", "", raw)
     return f"+237{digits[-9:]}" if len(digits) >= 9 else None
 

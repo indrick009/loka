@@ -137,6 +137,23 @@ def joined(share_percent: int, language: str) -> str:
     )
 
 
+def joined_developer(language: str) -> str:
+    """A web developer registered, waiting for the owner; told how it works."""
+    if _fr(language):
+        return (
+            "C'est noté, ton inscription comme développeur web est enregistrée. L'équipe "
+            "idia la valide, puis je t'envoie les demandes de site des clients. Le premier "
+            "développeur qui envoie son devis prend la demande ; le client paie un acompte "
+            "avant que tu commences et le reste quand le site est montré. Tout passe par idia."
+        )
+    return (
+        "Noted, your registration as a web developer is recorded. The idia team approves "
+        "it, then I send you the clients' website requests. The first developer to send a "
+        "quote takes the request; the client pays a deposit before you start and the rest "
+        "once the site is shown. Everything goes through idia."
+    )
+
+
 def waiting_approval(language: str) -> str:
     if _fr(language):
         return (

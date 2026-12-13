@@ -35,6 +35,8 @@ from loka.bounded_contexts.services.conversation.dispatch import PROPOSAL_KEY
 from loka.bounded_contexts.services.conversation.place_turns import PLACE_KEY, PlaceTurns
 from loka.bounded_contexts.services.conversation.provider_turns import ProviderTurns
 from loka.bounded_contexts.services.conversation.spec import SERVICES
+from loka.bounded_contexts.services.conversation.website_relay import DEV_KEY
+from loka.bounded_contexts.services.conversation.website_turns import WebsiteTurns
 from loka.bounded_contexts.services.domain.catalogue import Service
 from loka.bounded_contexts.services.domain.design import BRIEFING, CANCELLED, DELIVERED, OPEN
 from loka.bounded_contexts.services.domain.preview import PreviewMaker
@@ -66,13 +68,15 @@ class ServiceTurns:
         thread_of: Callable[[uuid.UUID], Awaitable[list[ServiceLine]]] | None,
         previews: PreviewMaker | None = None,
         places: PlaceTurns | None = None,
+        websites: WebsiteTurns | None = None,
     ) -> None:
         self._store = store
         self._unlock = unlock
         self._agent = agent
         self._thread_of = thread_of
-        self._providers = ProviderTurns(store, previews)
+        self._providers = ProviderTurns(store, previews, websites.devs if websites else None)
         self._places = places
+        self._websites = websites
 
     async def leads(self, session: ConversationSession, text: str) -> str | None:
         """Once a request is open, every message is the agent's, without a
@@ -86,9 +90,12 @@ class ServiceTurns:
             and text.strip()
         ):
             return "PLACE_SEARCH"
+        if session.flow is FlowName.WEBSITE_REQUEST:
+            found = self._websites is not None and await self._websites.leads(session, text)
+            return "WEBSITE_REQUEST" if found else None
         if (
             session.flow is FlowName.SERVICE_PROVIDER
-            and session.context.get("next_question") == PROPOSAL_KEY
+            and session.context.get("next_question") in (PROPOSAL_KEY, DEV_KEY)
             and session.user_id is not None
             and text.strip()
         ):
@@ -106,12 +113,19 @@ class ServiceTurns:
     async def apply(self, turn: PlugTurn, desk: PlugDesk) -> TurnOutcome:
         if turn.flow is FlowName.SERVICE_PROVIDER:
             return await self._providers.apply(turn, desk)
+        if turn.flow is FlowName.WEBSITE_REQUEST:
+            if self._websites is None:
+                return await self._close(turn, desk, fallback.not_open(turn.language), voiced=True)
+            return await self._websites.apply(turn, desk)
         if turn.flow is FlowName.PLACE_SEARCH:
             if self._places is None:
                 return await self._close(turn, desk, fallback.not_open(turn.language), voiced=True)
             return await self._places.apply(turn, desk)
         user, lang = turn.session.user_id, turn.language
         request = await self._store.open_request_of(user) if user is not None else None
+        if request is None and self._websites is not None and await self._websites.has_open(user):
+            # His site's thread, read as a design request: the site leads.
+            return await self._websites.apply(turn, desk)
         offered = [s for s in await self._store.services(active_only=True) if s.key in LED]
         if request is None and not any(s.key == DESIGN for s in offered):
             return await self._close(turn, desk, fallback.not_open(lang), voiced=True)

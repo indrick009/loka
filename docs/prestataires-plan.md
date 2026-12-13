@@ -51,6 +51,38 @@ partenaires ».
 - The base is filled by **members' shared experiences and by venue managers**,
   who can register their place on WhatsApp.
 
+## 3. Website (internal, quoted — decided 13 Dec 2026)
+
+A client wants a website: a site for an activity, an online shop, a booking
+page, a portfolio. idia's developer builds it.
+
+1. idia gathers what a developer needs: the activity, what the site is for,
+   the pages or functions, the logo, photos and texts, a domain, an example,
+   the delay. It asks only what is missing, two or three things at most.
+2. The brief goes to every validated developer, without the client's number
+   (reference W-XXXX). **The first developer who sends a quote takes it**: one
+   developer per site. At launch, the owner is the developer.
+3. The client accepts the quote or not; nothing is paid before.
+4. A **deposit** (`PRICES__WEBSITE_DEPOSIT_PERCENT`, 50 % today) is paid before
+   any work; the **rest** once the developer shows the site (its link).
+5. **Everything goes through idia**: the developer's questions and files reach
+   the client as written, the client's answers go back through the agent.
+6. Once the balance is paid, the developer's share of his quote
+   (`PRICES__WEBSITE_DEV_SHARE_PERCENT`, 50 % today, as designers) is recorded;
+   nothing is paid out.
+
+Done 13 Dec 2026: `domain/website` (WebsiteRequest, its stages), table
+`website_requests` (migration `b3c4d5e6f7a8`, the catalogue entry `website`
+switched off), flow `WEBSITE_REQUEST` led by the website agent (tools
+`note_brief`, `submit`, `accept_quote`, `pay`, `tell_developer`, `cancel`),
+the developer's side by rules in `SERVICE_PROVIDER` (`website_dev_turns`: a
+quote « W-XXXX 150000 », words and files relayed, the site's link), both
+payments settled by `interfaces/workers/unlock_payments` through
+`website_relay`. A developer joins on WhatsApp (« je suis développeur web »)
+and waits for the owner (`services provider PHONE --services website`).
+Checked end to end on the local database (rolled back); the agent's
+conversation to be replayed once ChatGPT is back.
+
 ## Structure
 
 One bounded context, `services` (« Prestation de service »), shaped as `dating`.
@@ -94,6 +126,12 @@ Car booking and Found come later (Found keeps its human validation). Exact copy
 refusal — stays exact.
 
 ## Open points
+
+- Website: the developer's share of his quote (50 % by default, as designers)
+  and the deposit (50 %) to be confirmed by the owner.
+- Website: after delivery, the client's later messages are no longer relayed
+  to the developer (the request is closed); the developer hands over access
+  in his last message.
 
 - The refund or credit rule once the owner no longer covers every request.
 - When and how providers are paid out (nothing is sent for now).
