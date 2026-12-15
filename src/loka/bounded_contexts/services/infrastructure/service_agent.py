@@ -40,6 +40,11 @@ _RULES = (
     "du message, qui disent ce oui ; phone = le numéro qu'il donne pour payer, sinon "
     "null (son numéro WhatsApp). Une question ou une hésitation n'est pas un oui.\n"
     "- cancel : il renonce clairement à sa demande ; member_words = ses mots exacts.\n"
+    "- other_service : son message demande autre chose que sa demande en cours (un "
+    "site web, un lieu où sortir, un repas, un logement, une rencontre, un document, "
+    "un bus…, "
+    "ou ce qu'est idia), quelle que soit sa façon de l'écrire : appelle other_service et rien "
+    "d'autre ; une autre partie d'idia lui répond. Ne dis jamais qu'idia ne le fait pas.\n"
     "- choose : il dit quelle proposition il prend ; number = son numéro (les aperçus "
     "sont numérotés dans l'ordre reçu), member_words = ses mots exacts. Ne choisis "
     "jamais à sa place : s'il hésite, laisse-le regarder les aperçus ; tant qu'il n'a "
@@ -130,6 +135,12 @@ def _register(agent: Agent[_Deps, str]) -> None:
         """He plainly gives up the request; member_words = his exact words."""
         async with ctx.deps.lock:
             return await ctx.deps.actions.cancel(member_words)
+
+    @agent.tool
+    async def other_service(ctx: RunContext[_Deps]) -> dict[str, Any]:
+        """His message asks for something else than his request under way."""
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.other_service()
 
 
 def _situation(situation: ServiceSituation) -> str:

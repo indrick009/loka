@@ -22,6 +22,7 @@ from loka.bounded_contexts.conversation.application.ports import (
     IdiaAgent,
     IdiaAnswer,
     IdiaState,
+    OpenServices,
 )
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.agent_lane import (  # noqa: E501
     MIN_WORDS_TO_SWITCH,
@@ -74,8 +75,10 @@ class IdiaLane:
         applier: TurnApplier,
         ledger: TurnLedger,
         search: AgentLane,
+        services: OpenServices | None = None,
     ) -> None:
         self._agent = agent
+        self._services = services
         self._judge = judge
         self._applier = applier
         self._ledger = ledger
@@ -109,7 +112,10 @@ class IdiaLane:
         if not text.strip() or not (await self._ledger.budget(session, now=now)).allowed:
             return None
         try:
-            reply = await self._agent.answer(text, state=state_of(session), thread=thread)
+            opened = await self._services.describe() if self._services is not None else ()
+            reply = await self._agent.answer(
+                text, state=state_of(session, opened), thread=thread
+            )
         except Exception as exc:  # the pipeline still answers
             _logger.warning(
                 "idia_agent_failed", session_id=str(session.id), error=type(exc).__name__
@@ -183,7 +189,7 @@ class IdiaLane:
         )
 
 
-def state_of(session: ConversationSession) -> IdiaState:
+def state_of(session: ConversationSession, opened: tuple[str, ...] = ()) -> IdiaState:
     """What the agent is told before the message: the task, its list, the memory."""
     offered = session.context.get(HITS_KEY)
     offers = (
@@ -199,6 +205,7 @@ def state_of(session: ConversationSession) -> IdiaState:
         open_question=carried_question(session),
         offers=offers,
         memory=session.memory,
+        open_services=opened,
     )
 
 

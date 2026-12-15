@@ -14,7 +14,11 @@ import uuid
 from collections.abc import Awaitable, Callable
 
 from loka.bounded_contexts.conversation.application.plugs.forms import say
-from loka.bounded_contexts.conversation.application.plugs.turn import PlugDesk, PlugTurn
+from loka.bounded_contexts.conversation.application.plugs.turn import (
+    PlugDesk,
+    PlugTurn,
+    hand_back,
+)
 from loka.bounded_contexts.conversation.application.services.message_language import language_of
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.turn import (  # noqa: E501
     TurnOutcome,
@@ -140,6 +144,9 @@ class ServiceTurns:
         if self._agent is not None:
             situation = await self._situation(turn, offered, actions, text, photos)
             reply = await self._agent.conduct(situation, actions)
+            if actions.handed_back:
+                hand_back()
+                reply = None
         journal(
             "service_agent_turn",
             str(user),

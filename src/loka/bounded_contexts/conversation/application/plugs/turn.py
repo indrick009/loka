@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol
@@ -95,6 +98,37 @@ class PlugDesk(Protocol):
     async def busy(self, user_id: uuid.UUID, *, now: datetime) -> bool:
         """The user is answering a question right now: nothing unasked cuts in."""
         ...
+
+
+class HandedBack(Exception):
+    """Raised by a domain whose agent leads the thread (``leads``) when the
+    message is for another service: the pipeline then reads it as usual.
+    Raised through ``hand_back`` only: a message the reading model already
+    routed here has nowhere else to go.
+
+    « jveux aussi un site pr ma boutique » mid-design was answered « les sites
+    web ne font pas partie de nos services » (replay of 15 Dec 2026): no regex
+    reads every way members write, the agent already reading the message does.
+    """
+
+
+_LED: ContextVar[bool] = ContextVar("plug_led", default=False)
+
+
+@contextmanager
+def leading() -> Iterator[None]:
+    """The message reaches a domain through its ``leads``, unread."""
+    token = _LED.set(True)
+    try:
+        yield
+    finally:
+        _LED.reset(token)
+
+
+def hand_back() -> None:
+    """Give the message back to the pipeline, when it came through ``leads``."""
+    if _LED.get():
+        raise HandedBack
 
 
 class DomainTurns(Protocol):

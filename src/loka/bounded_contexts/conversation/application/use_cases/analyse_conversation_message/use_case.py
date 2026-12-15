@@ -29,7 +29,12 @@ from loka.bounded_contexts.ai.application.decision_shadow import DecisionShadow
 from loka.bounded_contexts.conversation.application.plugs import fallback
 from loka.bounded_contexts.conversation.application.plugs.desk import ConversationDesk
 from loka.bounded_contexts.conversation.application.plugs.registry import PLUG_FLOWS
-from loka.bounded_contexts.conversation.application.plugs.turn import QUOTED_KEY, DomainTurns
+from loka.bounded_contexts.conversation.application.plugs.turn import (
+    QUOTED_KEY,
+    DomainTurns,
+    HandedBack,
+    leading,
+)
 from loka.bounded_contexts.conversation.application.ports import (
     AiUsageLedger,
     AvailabilityAnswers,
@@ -43,6 +48,7 @@ from loka.bounded_contexts.conversation.application.ports import (
     FormFiller,
     IdiaAgent,
     IntentModel,
+    OpenServices,
     PhotoTriage,
     PropertyListing,
     PropertySearchGateway,
@@ -120,6 +126,7 @@ from loka.bounded_contexts.housing.conversation.turns.turns import (
 )
 from loka.shared.application.unit_of_work import UnitOfWork
 from loka.shared.domain.clock import ensure_utc
+from loka.shared.infrastructure.conversation_log import journal
 from loka.shared.infrastructure.logging import get_logger
 from loka.shared.infrastructure.metrics import ai_bypass_total
 
@@ -156,6 +163,7 @@ class AnalyseConversationMessageUseCase:
         agent: ConversationAgent | None = None,
         form_filler: FormFiller | None = None,
         idia: IdiaAgent | None = None,
+        open_services: OpenServices | None = None,
         triage: PhotoTriage | None = None,
         closed: frozenset[FlowName] = frozenset(),
         team_phones: tuple[str, ...] = (),
@@ -199,7 +207,12 @@ class AnalyseConversationMessageUseCase:
         self._agent = tenant if agent is not None else None
         self._idia = (
             IdiaLane(
-                idia, judge=self._judge, applier=self._applier, ledger=self._ledger, search=tenant
+                idia,
+                judge=self._judge,
+                applier=self._applier,
+                ledger=self._ledger,
+                search=tenant,
+                services=open_services,
             )
             if idia is not None
             else None
@@ -516,7 +529,17 @@ class AnalyseConversationMessageUseCase:
             if other is not None and target_flow(session, other) is not session.flow:
                 return None
             reading = Reading(intent=intent, confidence=1.0, entities={})
-            return await self._finish(session, message_id, reading, now=now, text=text)
+            try:
+                with leading():
+                    return await self._finish(session, message_id, reading, now=now, text=text)
+            except HandedBack:
+                journal("handed_back", session.phone.e164, flow=session.flow.value)
+                # Read afresh, by the agent that knows every service: left in
+                # its flow, the form reader sent « jveux aussi un site » back
+                # to the design request (replay of 15 Dec 2026). The request
+                # itself stays open in its domain.
+                session.restart(now=now)
+                return None
         return None
 
     async def _finish(

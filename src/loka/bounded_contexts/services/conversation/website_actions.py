@@ -52,6 +52,8 @@ class WebsiteActions:
         self.request = request
         self.done: list[str] = []
         self.refused: list[str] = []
+        # The message is for another service: the pipeline reads it again.
+        self.handed_back = False
         # Sent to the developers once this turn's reply is out.
         self.submitted = False
         self.relayed: list[str] = []
@@ -167,6 +169,10 @@ class WebsiteActions:
             "message transmis au développeur",
             "dis que c'est transmis au développeur et que sa réponse arrivera ici",
         )
+
+    async def other_service(self) -> dict[str, Any]:
+        self.handed_back = True
+        return self._report("other_service", "message rendu à idia", "ne réponds rien")
 
     async def cancel(self, member_words: str) -> dict[str, Any]:
         request = self.request

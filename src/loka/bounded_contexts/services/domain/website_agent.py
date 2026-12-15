@@ -27,6 +27,8 @@ class WebsiteActions(Protocol):
 
     async def cancel(self, member_words: str) -> dict[str, Any]: ...
 
+    async def other_service(self) -> dict[str, Any]: ...
+
 
 class WebsiteAgent(Protocol):
     async def conduct(self, situation: ServiceSituation, actions: WebsiteActions) -> str | None:

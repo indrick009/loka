@@ -92,6 +92,7 @@ from loka.bounded_contexts.services.conversation.place_turns import PlaceTurns
 from loka.bounded_contexts.services.conversation.turns import ServiceTurns
 from loka.bounded_contexts.services.conversation.website_turns import WebsiteTurns
 from loka.bounded_contexts.services.domain.service_agent import ServiceLine
+from loka.bounded_contexts.services.infrastructure.open_services import CatalogueOpenServices
 from loka.bounded_contexts.services.infrastructure.place_agent import PydanticPlaceAgent
 from loka.bounded_contexts.services.infrastructure.place_store import SqlAlchemyPlacesStore
 from loka.bounded_contexts.services.infrastructure.preview import WatermarkPreviews
@@ -232,6 +233,8 @@ def analyse_conversation_message_use_case(
         form_filler=form_filler(settings),
         # One agent for the whole thread, Food and the tenant search as tools.
         idia=idia_agent(settings),
+        # Which services of the catalogue are switched on, for that agent.
+        open_services=CatalogueOpenServices(SqlAlchemyServicesStore(uow.session)),
     )
 
 

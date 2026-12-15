@@ -602,6 +602,16 @@ class IdiaState:
     open_question: str | None
     offers: list[dict[str, Any]]
     memory: dict[str, Any]
+    # The services of the catalogue switched on now, « name: what it does »:
+    # a flyer was answered « idia ne crée pas encore de flyers » while Design
+    # was open (replay of 15 Dec 2026).
+    open_services: tuple[str, ...] = ()
+
+
+class OpenServices(Protocol):
+    """The catalogue's services switched on now, « name: what it does »."""
+
+    async def describe(self) -> tuple[str, ...]: ...
 
 
 @dataclass(frozen=True, slots=True)

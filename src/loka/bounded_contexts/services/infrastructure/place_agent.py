@@ -30,6 +30,11 @@ _RULES = (
     "chic, calme, travail, réunion, lounge, café, hôtel, coworking, wifi) ; city = la "
     "ville qu'il dit, sinon null (sa ville connue sert). S'il manque la ville et qu'elle "
     "n'est pas connue, l'outil le dit : demande-la.\n"
+    "- other_service : son message demande autre chose qu'un lieu (un site web, un "
+    "flyer ou un logo, un repas, un logement, une rencontre, un document, un bus…, "
+    "ou ce qu'est idia), "
+    "quelle que soit sa façon de l'écrire : appelle other_service et rien d'autre ; une "
+    "autre partie d'idia lui répond. Ne dis jamais qu'idia ne le fait pas.\n"
     "L'outil répond ce qu'il a trouvé et 'a_dire' : dis-le dans TA réponse, avec tes mots, "
     "sans rien en perdre. Ne cite que les lieux qu'il a rendus, avec ce que les membres "
     "en disent ; jamais un prix, un horaire ou une adresse qui n'y est pas. Rien trouvé : "
@@ -87,6 +92,12 @@ def _register(agent: Agent[_Deps, str]) -> None:
         """
         async with ctx.deps.lock:
             return await ctx.deps.actions.search(what, city)
+
+    @agent.tool
+    async def other_service(ctx: RunContext[_Deps]) -> dict[str, Any]:
+        """His message asks for something else than a place."""
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.other_service()
 
 
 def _situation(situation: PlaceSituation) -> str:

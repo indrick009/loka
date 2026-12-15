@@ -26,6 +26,8 @@ class PlaceSituation:
 class PlaceActions(Protocol):
     async def search(self, what: list[str], city: str | None) -> dict[str, Any]: ...
 
+    async def other_service(self) -> dict[str, Any]: ...
+
 
 class PlaceAgent(Protocol):
     async def conduct(self, situation: PlaceSituation, actions: PlaceActions) -> str | None:

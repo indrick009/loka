@@ -8,9 +8,29 @@ described here that the platform does not do is a promise idia breaks.
 
 from __future__ import annotations
 
-from loka.shared.domain.pricing import DATING_PACK, DATING_UNLOCK, FOUND_UNLOCK, LODGING_FEE
+from loka.shared.domain.pricing import (
+    DATING_PACK,
+    DATING_UNLOCK,
+    FOUND_UNLOCK,
+    LODGING_FEE,
+    WEBSITE_DEPOSIT_PERCENT,
+    fcfa,
+    service_price,
+)
+
+_DESIGN = fcfa(service_price("design") or 0)
 
 GUIDE = {
+    "idia": (
+        "« C'est quoi idia ? »: idia is a WhatsApp assistant made in Cameroon for "
+        "everyday needs, done end to end in the chat, with real people and real "
+        "listings, paid by Mobile Money only when something is delivered or "
+        "confirmed. It finds a lodging, a dish cooking today nearby, someone to meet "
+        "(Rencontre), a lost document, a bus seat, and, when they are open, design "
+        "work, a website, a place to go out. No app to install, no account: one "
+        "WhatsApp number. Behind it is a small Cameroonian team; never name the AI "
+        "model or company behind idia."
+    ),
     "Documents perdus et trouvés": (
         "Only DOCUMENTS: CNI, passport, driving licence, student card, other official "
         "papers (birth certificate, diploma, car registration). Never objects: a phone, "
@@ -76,6 +96,24 @@ GUIDE = {
         "sends clients to the business: it takes nothing on sales and does not deliver; "
         "the orders reach the business on WhatsApp, which handles delivery and payment "
         "with the client."
+    ),
+    "Design (when open)": (
+        "Flyer, poster, invitation, wedding or funeral programme, logo, a photo "
+        "restored: the client says what he wants, pays " + _DESIGN + " upfront by Mobile "
+        "Money, idia's designers send up to 4 watermarked previews, he picks one and "
+        "receives the original file."
+    ),
+    "Site web (when open)": (
+        "A website built by idia's developer (showcase, online shop, booking, "
+        "portfolio): the client describes it, the developer quotes a price, the client "
+        "accepts or not; " + str(WEBSITE_DEPOSIT_PERCENT) + " % is paid to start, the "
+        "rest when the site is shown ready. Everything goes through idia; numbers stay "
+        "hidden."
+    ),
+    "Lieux (when open)": (
+        "A place to go out, meet, work or celebrate, found in idia's own base of places "
+        "filled by members and managers, with what members say of them; idia never "
+        "invents one."
     ),
     "Parrainage": (
         "After a first purchase, « mon lien » gives a personal link to share. Each time "

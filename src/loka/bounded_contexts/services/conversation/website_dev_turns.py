@@ -45,8 +45,11 @@ _URL = re.compile(
 )
 # A design's reference: that file is a designer's, not a developer's.
 _DESIGN = re.compile(r"\bD[- ]?[0-9A-F]{4}\b", re.IGNORECASE)
-# « 150000 », « 150 000 », « 150.000 FCFA », « 150k », « 150 mille ».
-_AMOUNT = re.compile(r"(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+|\d+)\s*(k\b|mille\b)?", re.IGNORECASE)
+# « 150000 », « 150 000 », « 150.000 FCFA », « 150k », « 150 mille », « 150 mil »
+# (how a developer wrote it in the replay of 15 Dec 2026).
+_AMOUNT = re.compile(
+    r"(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+|\d+)\s*(k\b|mille?\b|mil\b)?", re.IGNORECASE
+)
 
 
 def reference_in(text: str | None) -> str | None:

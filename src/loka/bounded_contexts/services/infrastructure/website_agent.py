@@ -47,6 +47,11 @@ _RULES = (
     "ou a une question pour lui ; message = ce qu'il faut transmettre, fidèle à ses "
     "mots.\n"
     "- cancel : il renonce clairement ; member_words = ses mots exacts.\n"
+    "- other_service : son message demande autre chose que sa demande en cours (un "
+    "site web, un lieu où sortir, un repas, un logement, une rencontre, un document, "
+    "un bus…, "
+    "ou ce qu'est idia), quelle que soit sa façon de l'écrire : appelle other_service et rien "
+    "d'autre ; une autre partie d'idia lui répond. Ne dis jamais qu'idia ne le fait pas.\n"
     "Un outil répond ce qu'il a fait et 'a_dire' : ce qu'idia doit lui dire maintenant. "
     "Dis-le dans TA réponse, avec tes mots, sans rien en perdre ; un refus ('fait' faux) "
     "dit pourquoi : réponds en conséquence, sans inventer.\n"
@@ -139,6 +144,12 @@ def _register(agent: Agent[_Deps, str]) -> None:
         """He plainly gives up the request; member_words = his exact words."""
         async with ctx.deps.lock:
             return await ctx.deps.actions.cancel(member_words)
+
+    @agent.tool
+    async def other_service(ctx: RunContext[_Deps]) -> dict[str, Any]:
+        """His message asks for something else than his request under way."""
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.other_service()
 
 
 def _situation(situation: ServiceSituation) -> str:

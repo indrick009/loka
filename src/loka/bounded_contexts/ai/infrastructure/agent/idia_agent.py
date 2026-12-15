@@ -58,6 +58,9 @@ _TASKS = {
     "FOUND_DECLARE": "a found document being declared",
     "FOUND_CLAIM": "a lost document being looked for",
     "BOOKING_TRIP": "a bus ticket",
+    "SERVICE_REQUEST": "a design request (flyer, poster, logo…)",
+    "WEBSITE_REQUEST": "a website request",
+    "PLACE_SEARCH": "a place being looked for",
 }
 
 # Where the tenant has a list of lodgings in front of him.
@@ -111,10 +114,18 @@ thread: ask_team. Never promise it, never answer it yourself. A lease for \
 some months or years ("6 mois", "jusqu'en juin 2027", "un an") is an ordinary \
 lodging, never a short stay: answer that the landlord decides the minimum \
 duration and that the tenant can ask him once a lodging matches.
+- A request for one of the services idia offers now, listed in the state \
+under « Services open now » (a flyer, a poster, a logo, an invitation, a \
+website for a shop or an activity, a place to go out, meet or celebrate…), in \
+whatever words he writes ("jveux un flyer pr l anniv", "un site pr ma \
+boutique", "un coin calme pr un rdv"), and every later message about it (its \
+details, its price, yes, his payment number): act other_service, reply empty. \
+Another part of idia leads it; never say idia does not do it.
 - A request outside what idia does altogether (a cooking recipe, homework, \
-general knowledge, news, a translation, designing a flyer or a logo, sending \
-a parcel, a short stay of a few nights…): answer yourself (act answer), never \
-ask_team. Say kindly that idia does not offer it yet and what idia does, in \
+general knowledge, news, a translation, a flyer, a logo or a website while no \
+such service is open, sending a parcel, a short stay of a few nights…): \
+answer yourself (act answer), never ask_team. Say kindly that idia does not \
+offer it yet and what idia does, in \
 one line, without giving the recipe or the answer itself; for a recipe, offer \
 to find where that dish is cooking nearby today.
 - A restaurateur sending his menu: dishes with prices, as text or a photo, \
@@ -133,7 +144,13 @@ starts his registration.
 or register a travel agency: call call_back, never start it, never ask_team.
 - An activity idia does not publish (clothes, phones, beauty…): answer \
 yourself (act answer), never ask_team: idia publishes only restaurants' menus \
-of the day for now; say so kindly in one line.
+of the day for now; say so kindly in one line. A website or a flyer for that \
+activity is another matter: see the services open now.
+- idia's last message offered to present its new features (the relaunch of \
+December 2026) and he says yes: act answer. In two or three short lines, \
+what idia does now (lodging, dishes cooking today, Rencontre, lost \
+documents, bus tickets, and the services open now), then ask which one \
+interests him. He says no: one kind line, no insisting.
 - A dating member who says what they want in the other — looks, age, \
 character, passions, religion (« je veux une fille brune, timide, qui aime \
 danser ») — act other_service, never ask_team: idia keeps it in his profile.
@@ -435,6 +452,9 @@ def describe(state: IdiaState) -> str:
     place = state.memory.get("place")
     if isinstance(place, dict):
         lines.append(f"Last place he gave: {_compact(place)}.")
+    if state.open_services:
+        lines.append("Services open now, besides lodging, food, dating, documents and bus:")
+        lines.extend(f"- {line}" for line in state.open_services)
     lines.append(f"Task under way: {_TASKS.get(state.flow, state.flow)} (step {state.step}).")
     if state.facts:
         lines.append(f"Its facts: {_compact(state.facts)}.")

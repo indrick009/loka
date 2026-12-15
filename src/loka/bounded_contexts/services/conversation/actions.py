@@ -46,6 +46,8 @@ class ServiceActions:
         self.request = request
         self.done: list[str] = []
         self.refused: list[str] = []
+        # The message is for another service: the pipeline reads it again.
+        self.handed_back = False
         # The proposal he chose this turn: its original goes out after the reply.
         self.chosen: Proposal | None = None
 
@@ -123,6 +125,10 @@ class ServiceActions:
             "Money arrive sur ce téléphone) ; dès que c'est payé, sa demande part chez "
             "nos designers et il est prévenu",
         )
+
+    async def other_service(self) -> dict[str, Any]:
+        self.handed_back = True
+        return self._report("other_service", "message rendu à idia", "ne réponds rien")
 
     async def cancel(self, member_words: str) -> dict[str, Any]:
         request = self.request

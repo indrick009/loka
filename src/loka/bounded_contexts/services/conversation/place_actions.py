@@ -32,6 +32,13 @@ class PlaceActions:
         self.city: str | None = None
         self.done: list[str] = []
         self.refused: list[str] = []
+        # The message is for another service: the pipeline reads it again.
+        self.handed_back = False
+
+    async def other_service(self) -> dict[str, Any]:
+        self.handed_back = True
+        self.done.append("other_service")
+        return {"fait": True, "ce_qui_est_fait": "message rendu à idia", "a_dire": "rien"}
 
     async def search(self, what: list[str], city: str | None) -> dict[str, Any]:
         words = words_of(" ".join(what or []))
