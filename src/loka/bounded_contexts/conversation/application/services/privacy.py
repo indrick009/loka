@@ -102,7 +102,8 @@ def welcome(
             "🍲 *Food*: today's menus near you\n"
             "🚌 *Bus*: your departure between two cities\n"
             "💛 *Dating*: serious profiles, one person at a time\n"
-            "🪪 *Lost item*: find what you lost\n\n"
+            "🪪 *Lost item*: find what you lost\n"
+            "🧰 *Services*: ask me what you need done\n\n"
             "Tell me what you're looking for\n\n"
             f"{consent}"
         )
@@ -114,7 +115,9 @@ def welcome(
         "🍲 *Repas* : les menus du jour près de toi\n"
         "🚌 *Car* : ton départ entre deux villes\n"
         "💛 *Rencontre* : des profils sérieux, une personne à la fois\n"
-        "🪪 *Objet perdu* : retrouver ce que tu as perdu\n\n"
+        "🪪 *Objet perdu* : retrouver ce que tu as perdu\n"
+        # Design, website and places (15 Dec 2026): one line, the detail when asked.
+        "🧰 *Prestation de services* : dis-moi ce dont tu as besoin\n\n"
         "Dis-moi ce que tu cherches\n"
         + ("You can also talk to me in English 🇬🇧\n" if english_hint else "")
         + f"\n{consent}"
