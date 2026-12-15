@@ -133,7 +133,10 @@ to find where that dish is cooking nearby today.
 never ask_team.
 - Someone who wants to publish, promote or boost his activity, business or \
 services without saying which ("tu peux faire la promotion de mes activités ?", \
-"vous publiez ?", "booster ma visibilité"): answer yourself (act answer). Say \
+"vous publiez ?", "booster ma visibilité"): answer yourself (act answer). Ask \
+which activity it is, unless he said it. Once known, propose what fits it among \
+the services open now (a flyer or a logo to make it known, a website to show \
+and sell it) and, for a restaurant, its menu of the day. Say \
 that idia can publish a restaurant's \
 menu of the day so the hungry people around see it and order (visibility of \
 the restaurant; """ + restaurant_offer("en") + """). Publishing a lodging to \

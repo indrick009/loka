@@ -22,12 +22,19 @@ for the team, or written to lately, is left alone.
     python -m loka.interfaces.cli.relaunch plan                     # what would be sent
     python -m loka.interfaces.cli.relaunch send --gap 30            # one every 30 s
     python -m loka.interfaces.cli.relaunch send --only +2376…       # these numbers only
+    python -m loka.interfaces.cli.relaunch plan --special words.json
+
+``--special``: a JSON file kept outside the repository, {"+2376…": "what to
+say"}, for members who asked for something particular (a flyer before Design
+opened, a parcel idia does not send…). Their hold for the team is released:
+this message is the answer.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import uuid
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -36,6 +43,9 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 
 from loka.bounded_contexts.conversation.application.plugs.desk import ConversationDesk
+from loka.bounded_contexts.conversation.infrastructure.adapters.redis_holds import (
+    RedisConversationHolds,
+)
 from loka.bounded_contexts.conversation.infrastructure.composition import domain_turns
 from loka.bounded_contexts.conversation.infrastructure.messaging_composition import (
     CONVERSATION_SESSION_REPOSITORY,
@@ -91,8 +101,13 @@ class Relaunch:
 
 
 async def plan(
-    settings: Settings, database: Database, now: datetime, only: frozenset[str]
+    settings: Settings,
+    database: Database,
+    now: datetime,
+    only: frozenset[str],
+    special: dict[str, str] | None = None,
 ) -> list[Relaunch]:
+    special = special or {}
     steps = {s.user_id: s for s in await dating_resume.plan(settings, database, now)}
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     out: list[Relaunch] = []
@@ -103,6 +118,9 @@ async def plan(
             if restaurant or (phone in TEST_PHONES and phone not in only):
                 continue
             if only and phone not in only:
+                continue
+            if phone in special:
+                out.append(Relaunch(user_id, phone, "particulier", special[phone]))
                 continue
             if await redis.exists(f"hold:{session_id}"):
                 continue
@@ -146,6 +164,19 @@ def _one(
     return Relaunch(user_id, phone, "nouveautés", said)
 
 
+async def _release(settings: Settings, user_id: uuid.UUID, database: Database) -> None:
+    """This message answers what the member was held for."""
+    async with unit_of_work(database) as uow:
+        sessions = (
+            await uow.session.execute(
+                text("select id from conversation_sessions where user_id = :u"), {"u": user_id}
+            )
+        ).scalars().all()
+    holds = RedisConversationHolds(Redis.from_url(settings.redis_url, decode_responses=True))
+    for session_id in sessions:
+        await holds.release(session_id)
+
+
 def _festive(item: Relaunch, sex: str) -> Relaunch:
     """The festive joke, for Rencontre not achieved and profiles begun."""
     joke = _FESTIVE.get(sex, _FESTIVE_ANY)
@@ -179,6 +210,8 @@ async def send(
             else:
                 await desk.notify(item.user_id, item.said, now=now)
             await uow.commit()
+        if item.segment == "particulier":
+            await _release(settings, item.user_id, database)
         journal("relaunch", item.phone, segment=item.segment)
         sent += 1
         # WhatsApp Web: a burst of messages from one number gets it flagged.
@@ -191,11 +224,18 @@ async def main() -> None:
     parser.add_argument("action", choices=("plan", "send"))
     parser.add_argument("--gap", type=float, default=30.0, help="seconds between members")
     parser.add_argument("--only", nargs="*", default=[], help="these numbers only (+237…)")
+    parser.add_argument("--special", help="JSON {phone: what to say}, outside the repo")
     args = parser.parse_args()
     settings = get_settings()
     database = Database(settings.database, application_name="relaunch")
     await database.connect()
-    relaunches = await plan(settings, database, datetime.now(UTC), frozenset(args.only))
+    special: dict[str, str] = {}
+    if args.special:
+        with open(args.special, encoding="utf-8") as handle:
+            special = json.load(handle)
+    relaunches = await plan(
+        settings, database, datetime.now(UTC), frozenset(args.only), special
+    )
     for item in relaunches:
         print(f"{item.phone} | {item.segment} | {item.said}")
     print(f"{len(relaunches)} members")
