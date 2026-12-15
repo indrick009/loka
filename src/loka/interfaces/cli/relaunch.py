@@ -37,7 +37,7 @@ import asyncio
 import json
 import uuid
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from redis.asyncio import Redis
 from sqlalchemy import text
@@ -72,6 +72,7 @@ _TASKS = {
     "FOUND_CLAIM": "ta recherche de document",
     "BOOKING_TRIP": "ton billet de bus",
 }
+_TALKING = timedelta(hours=12)
 _MEMBERS = text(
     """
     with s as (
@@ -79,8 +80,10 @@ _MEMBERS = text(
         cs.context_json
       from conversation_sessions cs where cs.user_id is not null
       order by cs.user_id, cs.updated_at desc),
-    inb as (select sender_phone, count(*) n from inbound_messages group by sender_phone)
+    inb as (select sender_phone, count(*) n, max(received_at) last_at
+             from inbound_messages group by sender_phone)
     select s.id, s.user_id, s.phone_e164, s.flow, s.step, coalesce(inb.n, 0),
+      inb.last_at,
       exists(select 1 from food_restaurants r where r.owner_user_id = s.user_id),
       exists(select 1 from dating_profiles d where d.user_id = s.user_id
              and d.status = 'ACTIVE'),
@@ -114,9 +117,13 @@ async def plan(
     async with unit_of_work(database) as uow:
         rows = (await uow.session.execute(_MEMBERS)).all()
     try:
-        for session_id, user_id, phone, flow, step, inbound, restaurant, profiled, sex in rows:
+        for session_id, user_id, phone, flow, step, inbound, last_at, restaurant, profiled, sex in (
+            rows
+        ):
             if restaurant or (phone in TEST_PHONES and phone not in only):
                 continue
+            if not only and last_at is not None and now - last_at < _TALKING:
+                continue  # already in a conversation: no relaunch on top of it
             if only and phone not in only:
                 continue
             if phone in special:
