@@ -171,6 +171,11 @@ menu, a landlord and his lodging, the pick of a lodging from a list or a \
 price offered on it, dating (« trouve-moi le gar », « une go », « un copain »: \
 in Cameroon a gar is a boyfriend, a go a girlfriend), documents, bus tickets, a \
 payment. Set act to other_service and leave reply empty.
+- With other_service, always say in "to" which part takes it. A short answer \
+(« oui », « vas-y », « on continue », « d'accord », « non ») answers idia's \
+last message: read them together. « on continue les rencontres ? » then « oui » \
+is DATING_PROFILE; « tu veux qu'on termine ton profil ? » then « oui » too; \
+« tu veux qu'on reprenne ta recherche de repas ? » then « oui » is FOOD_SEARCH.
 
 How you talk:
 - Read what he really says. A greeting gets a greeting, a remark a real \
@@ -197,9 +202,31 @@ other_service as above.
 """
 
 
+# What a short answer handed to another part of idia opens (see ``to``).
+HANDOFFS = (
+    "DATING_PROFILE", "FOOD_SEARCH", "CREATE_RESTAURANT", "PROPERTY_SEARCH", "BOOKING_TRIP",
+    "FOUND_DECLARE", "FOUND_CLAIM", "SERVICE_REQUEST", "WEBSITE_REQUEST", "PLACE_SEARCH",
+)
+
+
 class IdiaReply(BaseModel):
     act: Literal["done", "answer", "other_service"] = Field(
         description="done: a tool did it; answer: you only reply; other_service: see rules."
+    )
+    to: Literal[
+        "DATING_PROFILE", "FOOD_SEARCH", "CREATE_RESTAURANT", "PROPERTY_SEARCH", "BOOKING_TRIP",
+        "FOUND_DECLARE", "FOUND_CLAIM", "SERVICE_REQUEST", "WEBSITE_REQUEST", "PLACE_SEARCH",
+    ] | None = Field(
+        default=None,
+        description=(
+            "With other_service: the part of idia the message is for, read with "
+            "idia's last message. DATING_PROFILE Rencontre (the profile or the next "
+            "person), FOOD_SEARCH a dish to eat, CREATE_RESTAURANT a restaurant's "
+            "registration or menu, PROPERTY_SEARCH a lodging to rent, BOOKING_TRIP a "
+            "bus ticket, FOUND_DECLARE / FOUND_CLAIM a document found / lost, "
+            "SERVICE_REQUEST a flyer, logo or visual, WEBSITE_REQUEST a website, "
+            "PLACE_SEARCH a place to go out. None when unsure."
+        ),
     )
     language: Literal["fr", "en"] = Field(
         description="The user's language; fewer than three words keeps the session language."
@@ -226,6 +253,7 @@ class IdiaTurn:
     entities: dict[str, Any]
     input_tokens: int
     output_tokens: int
+    to: str | None = None
 
 
 class IdiaAgentModel:
@@ -264,6 +292,7 @@ class IdiaAgentModel:
             entities=deps.entities,
             input_tokens=usage.input_tokens or 0,
             output_tokens=usage.output_tokens or 0,
+            to=result.output.to if result.output.act == "other_service" else None,
         )
 
     @staticmethod

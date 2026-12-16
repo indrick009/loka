@@ -633,6 +633,8 @@ class IdiaAnswer:
     output_tokens: int
     latency_ms: int
     cost_usd: Decimal
+    # With ``other_service``: the intent that opens the part of idia it is for.
+    to: str | None = None
 
 
 class IdiaAgent(Protocol):

@@ -50,7 +50,6 @@ from loka.bounded_contexts.conversation.infrastructure.composition import domain
 from loka.bounded_contexts.conversation.infrastructure.messaging_composition import (
     CONVERSATION_SESSION_REPOSITORY,
 )
-from loka.bounded_contexts.dating.conversation.ranking import proposing
 from loka.interfaces.cli import dating_resume
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import Settings, get_settings
@@ -207,7 +206,7 @@ async def send(
                 writer = domain_turns(uow, settings)["dating"].writer
                 await writer.tell(
                     desk, step.member, item.said, now=now, card=step.card,
-                    steer=proposing(step.card) if step.card is not None else None,
+                    steer=step.steered(),
                 )
                 if step.exact:
                     await desk.notify(

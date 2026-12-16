@@ -32,6 +32,7 @@ from loka.bounded_contexts.conversation.application.use_cases.analyse_conversati
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.flow_rules import (  # noqa: E501
     carried_question,
     facts_worth_carrying,
+    target_flow,
 )
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.turn import (  # noqa: E501
     AnalysisReport,
@@ -60,6 +61,8 @@ from loka.shared.infrastructure.logging import get_logger
 ESCALATE = "ESCALATE"
 # The lines of the thread the agent reads; the other lanes keep their six.
 THREAD_LINES = 20
+# A reply this short means nothing without idia's last message.
+SHORT_ANSWER_WORDS = 4
 _BARE_NUMBER = re.compile(r"\s*\d\s*\.?\s*")
 _OFFER_FIELDS = ("dish", "price", "restaurant")
 
@@ -130,7 +133,7 @@ class IdiaLane:
             # A tool that recorded an action is kept whatever the act says:
             # « 6 » months of advance came back other_service once the search
             # was complete (journal of 7 Nov 2026, 10:29).
-            return None
+            return await self._hand_to(session, reply, text=text, message_id=message_id, now=now)
         if reply.language != session.language and len(text.split()) >= MIN_WORDS_TO_SWITCH:
             session.language = reply.language
         if reply.action == "lodging":
@@ -187,6 +190,35 @@ class IdiaLane:
         return await self._applier.aside(
             session, verdict, cost, call=call, reply_text=reply.reply, text=text
         )
+
+
+    async def _hand_to(
+        self,
+        session: ConversationSession,
+        reply: IdiaAnswer,
+        *,
+        text: str,
+        message_id: uuid.UUID,
+        now: datetime,
+    ) -> AnalysisReport | None:
+        """A short answer goes where idia, who read the thread, says it goes.
+
+        Read alone, « oui » to « on continue les rencontres ? » was a bare
+        AFFIRMATIVE with nothing open, answered « C'est noté, on continue »
+        (relaunch of 15 Dec 2026: four members). A longer message still goes
+        to the reading model, which extracts its details.
+        """
+        target = reply.to
+        if (
+            target is None
+            or len(text.split()) > SHORT_ANSWER_WORDS
+            or target_flow(session, target) is session.flow
+        ):
+            return None
+        journal("handed_to", session.phone.e164, intent=target, flow=session.flow.value)
+        cost, call = _cost(reply, message_id=message_id, now=now)
+        verdict = self._judge(session, intent=target, confidence=1.0, entities={}, reason=None)
+        return await self._applier.apply(session, verdict, cost, call=call, text=text)
 
 
 def state_of(session: ConversationSession, opened: tuple[str, ...] = ()) -> IdiaState:

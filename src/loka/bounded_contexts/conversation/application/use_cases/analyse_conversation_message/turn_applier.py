@@ -349,7 +349,9 @@ class TurnApplier:
         assert spec is not None and self._desk is not None
         fresh = opens_new_flow(session, verdict.intent) or session.flow is not flow
         base = (
-            {}
+            # A task of this service left half-way comes back with its answers:
+            # nothing is asked twice (see ``ConversationSession.unfinished``).
+            session.unfinished(flow, cost.now)
             if fresh
             else {name: value for name, value in session.context.items() if name != "next_question"}
         )
@@ -358,7 +360,7 @@ class TurnApplier:
         # twice in twenty minutes (journal of 24 Nov 2026, 13:44 and 14:03).
         where = session.context.get(SHARED_PLACE) or session.memory.get("place")
         if fresh and isinstance(where, dict) and any(f.name == "place" for f in spec.form(flow)):
-            base = {"place": where}
+            base = {**base, "place": where}
         facts = verdict.facts.as_context() if verdict.accepted else {}
         asked = carried_question(session)
         turn = PlugTurn(

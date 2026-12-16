@@ -31,7 +31,11 @@ from typing import Any
 from sqlalchemy import select
 
 from loka.bounded_contexts.conversation.application.plugs.desk import ConversationDesk
-from loka.bounded_contexts.conversation.domain.entities.conversation_session import FlowName
+from loka.bounded_contexts.conversation.application.plugs.turn import Steer
+from loka.bounded_contexts.conversation.domain.entities.conversation_session import (
+    FlowName,
+    FlowStep,
+)
 from loka.bounded_contexts.conversation.infrastructure.composition import (
     domain_turns,
     match_judge,
@@ -90,6 +94,13 @@ class Step:
     why: str = ""
     exact: str = ""
     member: Profile | None = None
+    # The question the member's next message answers. Without it a « non » to
+    # « Duclair attend ta réponse » was read in a fresh thread and Duclair was
+    # proposed again (bench of 16 Dec 2026, 03:31 Douala).
+    steer: Steer | None = None
+
+    def steered(self) -> Steer | None:
+        return self.steer or (proposing(self.card) if self.card is not None else None)
 
 
 # --- read: what the old engine never stored ---------------------------------
@@ -240,7 +251,7 @@ async def _step_of(
         line = f"Ton match avec {proposed.first_name} t'attend toujours 💛"
         return Step(
             user_id, phone, f"déblocage: {proposed.first_name}", [line],
-            exact=exact.match(proposed, "fr"), member=member,
+            exact=exact.match(proposed, "fr"), member=member, steer=_back_to(context),
         )
     if await store.in_relation(user_id) or await store.matched_since(
         member.profile_id, now - MATCH_QUIET
@@ -259,7 +270,7 @@ async def _step_of(
     if proposed is not None and question == LIKE_KEY and member.could_meet(proposed):
         return Step(
             user_id, phone, f"oui/non dû: {proposed.first_name}",
-            [notices.still_awaits(proposed)], member=member,
+            [notices.still_awaits(proposed)], member=member, steer=_back_to(context),
         )
     if dating and question == TALK_KEY:
         return None
@@ -283,7 +294,7 @@ async def send(settings: Settings, database: Database, steps: list[Step], now: d
                 # Written by the agent from the member's situation (step 6).
                 await writer.tell(
                     desk, step.member, " ".join(step.lines), now=now, card=step.card,
-                    steer=proposing(step.card) if step.card is not None else None,
+                    steer=step.steered(),
                 )
             else:
                 for line in step.lines:
@@ -326,3 +337,15 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+
+
+def _back_to(context: dict[str, Any]) -> Steer:
+    """The thread put back on the question it waited on, with what it knew."""
+    question = context.get("next_question")
+    kept = {k: v for k, v in context.items() if k != "next_question" and k != "_memory"}
+    return Steer(
+        flow=FlowName.DATING_PROFILE,
+        step=FlowStep.COLLECT_CHOICE,
+        question_key=question if isinstance(question, str) else None,
+        context=kept,
+    )

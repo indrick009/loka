@@ -62,8 +62,11 @@ class NoticeWriter:
         if written is not None and not _keeps(what, written, must):
             journal("dating_notice_rewritten_away", str(member.user_id), written=written[:200])
             written = None
+        # Without a card, the steer goes with the words: they ask the question
+        # (« Duclair attend ta réponse »), so the answer must come back to it.
         said = await desk.notify(
-            member.user_id, written or what, now=now, voiced=written is None
+            member.user_id, written or what, now=now, voiced=written is None,
+            steer=steer if card is None else None,
         )
         if said and card is not None:
             said = await send_card(desk, member.user_id, card, now=now, steer=steer)

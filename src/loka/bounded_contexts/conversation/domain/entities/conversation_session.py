@@ -24,6 +24,9 @@ SESSION_IDLE_TIMEOUT = timedelta(minutes=30)
 # 13:45 UTC). After a week the conversation starts afresh as before.
 FORM_RESUME_WINDOW = timedelta(days=7)
 _FORM_STEPS = frozenset({"CREATE_PROPERTY", "CLARIFY_ROLE", "CONFIRM_PROPERTY"})
+# A task left unfinished this recently is taken up where it stopped when the
+# same service opens again, its answers kept.
+TASK_RESUME_WINDOW = timedelta(days=30)
 # What the user said in earlier tasks, kept in the context when a new task
 # starts: the food search's place for the lodging asked next, the order passed
 # an hour ago (journal of 7 Nov 2026: « toujours dans la même adresse » after a
@@ -164,6 +167,11 @@ class ConversationSession(AggregateRoot):
         self.step = first_step
         self.status = SessionStatus.ACTIVE
         self.context = remembered
+        # The same task left half-way: its answers come back, so nothing is
+        # asked twice. After the idle window the profile Samantha had begun was
+        # folded into the memory, and « Rencontre » asked her name, age and
+        # town again (relaunch of 15 Dec 2026: « J'avais déjà dit plus haut »).
+        self.context.update(self.unfinished(flow, now))
         # A new task: the lodging the last one saved is not this one's.
         self.assigned_property_id = None
         self._touch(now)
@@ -271,6 +279,29 @@ class ConversationSession(AggregateRoot):
         """The earlier tasks of this user, and the last place he gave."""
         kept = self.context.get(MEMORY_KEY)
         return dict(kept) if isinstance(kept, dict) else {}
+
+    def unfinished(self, flow: FlowName, now: datetime) -> dict[str, object]:
+        """The answers of the last task of ``flow``, when it stopped before its end."""
+        tasks = self.memory.get("tasks")
+        if not isinstance(tasks, list):
+            return {}
+        last = next(
+            (t for t in reversed(tasks) if isinstance(t, dict) and t.get("task") == flow.value),
+            None,
+        )
+        if last is None:
+            return {}
+        step = str(last.get("ended_at_step") or "")
+        if not (step.startswith("COLLECT_") or step in _FORM_STEPS):
+            return {}
+        try:
+            ended = ensure_utc(datetime.fromisoformat(str(last.get("at"))))
+        except ValueError:
+            return {}
+        facts = last.get("facts")
+        if ensure_utc(now) - ended > TASK_RESUME_WINDOW or not isinstance(facts, dict):
+            return {}
+        return {k: v for k, v in facts.items() if not str(k).startswith("_")}
 
     def _remembered(self) -> dict[str, object]:
         """The context a new task starts with: only the memory, the task folded in."""

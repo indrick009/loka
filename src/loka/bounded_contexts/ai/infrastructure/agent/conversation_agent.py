@@ -164,4 +164,5 @@ class PydanticIdia:
             output_tokens=turn.output_tokens,
             latency_ms=int((time.monotonic() - started) * 1000),
             cost_usd=cost_of(self._settings, self._model, turn.input_tokens, turn.output_tokens),
+            to=turn.to,
         )
