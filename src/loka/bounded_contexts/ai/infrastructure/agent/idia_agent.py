@@ -172,8 +172,10 @@ price offered on it, dating (« trouve-moi le gar », « une go », « un copain
 in Cameroon a gar is a boyfriend, a go a girlfriend), documents, bus tickets, a \
 payment. Set act to other_service and leave reply empty.
 - With other_service, always say in "to" which part takes it. A short answer \
-(« oui », « vas-y », « on continue », « d'accord », « non ») answers idia's \
-last message: read them together. « on continue les rencontres ? » then « oui » \
+(« oui », « vas-y », « on continue », « d'accord ») answers idia's \
+last message: read them together. A no or a loss of interest (« non », « je \
+suis plus intéressée », « pas maintenant ») is never other_service: answer it \
+yourself, kindly, without insisting. « on continue les rencontres ? » then « oui » \
 is DATING_PROFILE; « tu veux qu'on termine ton profil ? » then « oui » too; \
 « tu veux qu'on reprenne ta recherche de repas ? » then « oui » is FOOD_SEARCH.
 

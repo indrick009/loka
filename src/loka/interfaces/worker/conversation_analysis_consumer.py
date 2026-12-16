@@ -16,7 +16,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from contextlib import AsyncExitStack
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from redis.asyncio import Redis
@@ -119,6 +119,20 @@ def redis_lock_factory(settings: Settings) -> ConversationLockFactory:
     )
 
 
+# How long a held thread waits for a person before idia answers again.
+HOLD_EXPIRY = timedelta(hours=6)
+
+
+def _expired(hold: Any, now: datetime) -> bool:
+    try:
+        since = datetime.fromisoformat(hold.since)
+    except (TypeError, ValueError):
+        return False
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=UTC)
+    return now - since >= HOLD_EXPIRY
+
+
 class ConversationAnalysisConsumer(ConsumerBase):
     def __init__(
         self,
@@ -172,6 +186,13 @@ class ConversationAnalysisConsumer(ConsumerBase):
         if await self._maintenance.handle(message_id, session_id):
             return
         hold = await self._holds.get(session_id)
+        if hold is not None and _expired(hold, datetime.now(UTC)):
+            # Nobody released it in time: the member is answered again rather
+            # than left days without a reply (••0472 waited from 5 to 15 Dec
+            # 2026). The team was alerted when it was held.
+            await self._holds.release(session_id)
+            journal("released", hold.phone, signal=hold.signal, said="expired")
+            hold = None
         if hold is not None and await self._moves_on(hold, message_id):
             # Held for something idia does not offer (homework help), then
             # asked for something it does (« je cherche l'amour »): that is

@@ -12,6 +12,7 @@ handed back to the pipeline.
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from dataclasses import replace
 from datetime import datetime
@@ -63,6 +64,14 @@ ESCALATE = "ESCALATE"
 THREAD_LINES = 20
 # A reply this short means nothing without idia's last message.
 SHORT_ANSWER_WORDS = 4
+# A no or a loss of interest stays with idia: it never reopens a service.
+_REFUSAL = re.compile(r"\b(non|no|nope|pas|plus|jamais|stop|arrete|laisse|bof)\b")
+
+
+def _plain(text: str) -> str:
+    """Lower case, accents dropped: « Arrête » reads as « arrete »."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
 _BARE_NUMBER = re.compile(r"\s*\d\s*\.?\s*")
 _OFFER_FIELDS = ("dish", "price", "restaurant")
 
@@ -212,6 +221,9 @@ class IdiaLane:
         if (
             target is None
             or len(text.split()) > SHORT_ANSWER_WORDS
+            # « Je suis plus intéressée » reopened her profile and was asked
+            # for a photo (bench of 16 Dec 2026, 04:06 Douala).
+            or _REFUSAL.search(_plain(text))
             or target_flow(session, target) is session.flow
         ):
             return None

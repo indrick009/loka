@@ -55,6 +55,10 @@ VOICE_SYSTEM_PROMPT = (
     "own words, in the register and language of the user's own lines in "
     "recent_messages ('vous' to someone formal), react to nothing, never repeat a "
     "line idia already sent. "
+    "When 'already_asked_times' is given, idia has asked this same thing that many "
+    "times without getting it: do not ask it the same way again. Say in one "
+    "sentence why it is needed, then offer a way out (do it later, skip it, or ask "
+    "how idia can help) — the question still comes last, once. "
     "Plain text, no markdown, "
     "at most four short sentences."
 )
@@ -78,6 +82,12 @@ def build_voice_prompt(
         "platform_message": platform_text,
         "recent_messages": exchanges_as_json(exchanges),
     }
+    asked = times_already_asked(platform_text, exchanges)
+    if asked >= REPEAT_LIMIT - 1:
+        # The third time the same thing is asked, idia changes its approach:
+        # a restaurant was asked for the same photo three times, a member three
+        # times to « élargir » (journal of 15 Dec 2026).
+        payload["already_asked_times"] = asked
     if keep_numbers:
         # The retry after a rewrite that lost or invented a number.
         payload["numbers_to_keep_in_digits"] = list(keep_numbers)
@@ -92,6 +102,22 @@ def build_voice_prompt(
 # How close to one of idia's recent lines a reply may come before it counts as
 # the same sentence sent again.
 PARROT_RATIO = 0.85
+# A question asked this many times changes its approach (see the system prompt).
+REPEAT_LIMIT = 3
+# Close enough to count as the same request in other words.
+_SAME_ASK_RATIO = 0.6
+
+
+def times_already_asked(platform_text: str, thread: list[Exchange]) -> int:
+    """How many of idia's recent lines asked what ``platform_text`` asks."""
+    folded = platform_text.casefold().strip()
+    return sum(
+        1
+        for line in thread
+        if line.speaker == "idia"
+        and SequenceMatcher(None, folded, line.text.casefold().strip()).ratio()
+        >= _SAME_ASK_RATIO
+    )
 
 
 def parrots(reply: str, thread: list[Exchange], *, lines: int = 3) -> bool:
