@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from loka.bounded_contexts.conversation.application.ports import (
@@ -68,6 +68,13 @@ SHORT_ANSWER_WORDS = 4
 _REFUSAL = re.compile(r"\b(non|no|nope|pas|plus|jamais|stop|arrete|laisse|bof)\b")
 
 
+@dataclass(frozen=True, slots=True)
+class HandOff:
+    """The service idia says a message is for: read by the model for it."""
+
+    target: str
+
+
 def _plain(text: str) -> str:
     """Lower case, accents dropped: « Arrête » reads as « arrete »."""
     decomposed = unicodedata.normalize("NFKD", text.casefold())
@@ -119,8 +126,9 @@ class IdiaLane:
         thread: list[Exchange],
         message_id: uuid.UUID,
         now: datetime,
-    ) -> AnalysisReport | None:
-        """The agent's turn, or ``None`` to hand the message to the pipeline."""
+    ) -> AnalysisReport | HandOff | None:
+        """The agent's turn, a ``HandOff`` naming the service the reading model
+        reads it for, or ``None`` to hand the message to the pipeline."""
         if not text.strip() or not (await self._ledger.budget(session, now=now)).allowed:
             return None
         try:
@@ -209,7 +217,7 @@ class IdiaLane:
         text: str,
         message_id: uuid.UUID,
         now: datetime,
-    ) -> AnalysisReport | None:
+    ) -> AnalysisReport | HandOff | None:
         """A short answer goes where idia, who read the thread, says it goes.
 
         Read alone, « oui » to « on continue les rencontres ? » was a bare
@@ -218,14 +226,17 @@ class IdiaLane:
         to the reading model, which extracts its details.
         """
         target = reply.to
-        if (
-            target is None
-            or len(text.split()) > SHORT_ANSWER_WORDS
-            # « Je suis plus intéressée » reopened her profile and was asked
-            # for a photo (bench of 16 Dec 2026, 04:06 Douala).
-            or _REFUSAL.search(_plain(text))
-            or target_flow(session, target) is session.flow
-        ):
+        # « Je suis plus intéressée » reopened her profile and was asked for a
+        # photo (bench of 16 Dec 2026, 04:06 Douala): a refusal stays with idia.
+        if target is None or _REFUSAL.search(_plain(text)):
+            return None
+        if len(text.split()) > SHORT_ANSWER_WORDS:
+            # Longer: read by the reading model for the service idia chose,
+            # with the whole thread — no keyword rule chooses any more
+            # (« Yes, a bus ticket then » lost its cities, bench of 16 Dec 2026).
+            journal("handed_to", session.phone.e164, intent=target, flow=session.flow.value)
+            return HandOff(target)
+        if target_flow(session, target) is session.flow:
             return None
         journal("handed_to", session.phone.e164, intent=target, flow=session.flow.value)
         cost, call = _cost(reply, message_id=message_id, now=now)

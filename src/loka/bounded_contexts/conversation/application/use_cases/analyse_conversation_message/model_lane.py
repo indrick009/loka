@@ -95,6 +95,7 @@ class ModelLane:
         history: list[TurnSummary],
         thread: list[Exchange],
         now: datetime,
+        routed: str | None = None,
     ) -> ModelTurn | None:
         """The model's turn, or ``None`` when the provider could not answer.
 
@@ -114,13 +115,15 @@ class ModelLane:
         # billet pour Maroua », « j'ai perdu ma CNI ») shows the model that
         # service's form, not the housing one: the housing rules read « je veux
         # aller à Maroua » as a lodging search (replay of 1 Nov 2026).
-        plugged_opening = fallback.opening_intent(text) if session.flow not in PLUG_FLOWS else None
+        # ``routed``: idia already chose the service; no rule second-guesses it.
+        free = session.flow not in PLUG_FLOWS and routed is None
+        plugged_opening = fallback.opening_intent(text) if free else None
         hint = (
             self._classifier.classify(text, pending=pending_key)
-            if session.flow not in PLUG_FLOWS and plugged_opening is None
+            if free and plugged_opening is None
             else None
         )
-        opening_intent = plugged_opening or (hint.intent if hint is not None else None)
+        opening_intent = routed or plugged_opening or (hint.intent if hint is not None else None)
         prompt_flow = (
             target_flow(session, opening_intent) if opening_intent is not None else session.flow
         )
@@ -163,7 +166,11 @@ class ModelLane:
             pending_key=pending_key, hint=hint, intent=result.intent, entities=entities, text=text
         )
         verdict = self._judge(
-            session, intent=intent, confidence=result.confidence, entities=entities, reason=None
+            session,
+            intent=routed or intent,
+            confidence=result.confidence,
+            entities=entities,
+            reason=None,
         )
 
         # Preferred path: the classification call already wrote the reply in its

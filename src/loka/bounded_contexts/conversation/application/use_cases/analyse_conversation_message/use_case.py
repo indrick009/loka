@@ -68,6 +68,7 @@ from loka.bounded_contexts.conversation.application.use_cases.analyse_conversati
 )
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.idia_lane import (  # noqa: E501
     THREAD_LINES,
+    HandOff,
     IdiaLane,
 )
 from loka.bounded_contexts.conversation.application.use_cases.analyse_conversation_message.model_lane import (  # noqa: E501
@@ -364,16 +365,22 @@ class AnalyseConversationMessageUseCase:
         if led is not None:
             return led
         led_by_idia = self._idia is not None and self._idia.leads(session, text)
+        routed: str | None = None
         if led_by_idia and self._idia is not None:
-            led = await self._idia.answer(
+            answered = await self._idia.answer(
                 session, text=text, thread=thread, message_id=message_id, now=moment
             )
-            if led is not None:
-                return led
+            if isinstance(answered, HandOff):
+                # idia chose the service: the reading model reads the message
+                # for it, with the whole thread idia read.
+                routed = answered.target
+            elif answered is not None:
+                return answered
             # Another service, or the agent failed: the reading model answers,
             # not the per-task agents idia stands for.
-        # The task lanes read the last lines only, as before.
-        thread = thread[-LANE_LINES:]
+        if routed is None:
+            # The task lanes read the last lines only, as before.
+            thread = thread[-LANE_LINES:]
         if not led_by_idia and self._agent is not None and self._agent.leads(session, text):
             led = await self._agent.answer(
                 session, text=text, thread=thread, message_id=message_id, now=moment
@@ -403,7 +410,7 @@ class AnalyseConversationMessageUseCase:
         # instead of being read as a refusal.
         shortcut = (
             self._classifier.shortcut(text, pending=pending_key)
-            if session.flow not in PLUG_FLOWS
+            if session.flow not in PLUG_FLOWS and routed is None
             else None
         )
         if shortcut is not None:
@@ -434,6 +441,7 @@ class AnalyseConversationMessageUseCase:
             history=history,
             thread=thread,
             now=moment,
+            routed=routed,
         )
         if turn is None:
             return await self._without_a_model(
