@@ -196,6 +196,7 @@ async def nudge_once(
                 card=nudge.card,
                 steer=proposing(nudge.card) if nudge.card is not None else None,
                 names=nudge.names,
+                push="dating_nudge",
             )
             if said:
                 told.add(uid)

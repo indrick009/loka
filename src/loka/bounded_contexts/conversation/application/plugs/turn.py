@@ -87,6 +87,7 @@ class PlugDesk(Protocol):
         delay_seconds: float = 0,
         voiced: bool = True,
         document_name: str | None = None,
+        push: str | None = None,
     ) -> bool: ...
 
     async def notify_phone(self, phone: str, text: str, *, now: datetime) -> bool: ...

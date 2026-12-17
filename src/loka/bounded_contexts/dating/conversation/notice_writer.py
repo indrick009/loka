@@ -48,6 +48,7 @@ class NoticeWriter:
         steer: Steer | None = None,
         language: str = "fr",
         names: tuple[str, ...] = (),
+        push: str | None = None,
     ) -> bool:
         """Write ``what`` to ``member``; ``False`` when they have no thread.
 
@@ -67,6 +68,7 @@ class NoticeWriter:
         said = await desk.notify(
             member.user_id, written or what, now=now, voiced=written is None,
             steer=steer if card is None else None,
+            push=push,
         )
         if said and card is not None:
             said = await send_card(desk, member.user_id, card, now=now, steer=steer)

@@ -206,7 +206,7 @@ async def send(
                 writer = domain_turns(uow, settings)["dating"].writer
                 await writer.tell(
                     desk, step.member, item.said, now=now, card=step.card,
-                    steer=step.steered(),
+                    steer=step.steered(), push="relaunch",
                 )
                 if step.exact:
                     await desk.notify(
@@ -214,7 +214,7 @@ async def send(
                         delay_seconds=dating_resume.CARD_DELAY_SECONDS, voiced=False,
                     )
             else:
-                await desk.notify(item.user_id, item.said, now=now)
+                await desk.notify(item.user_id, item.said, now=now, push="relaunch")
             await uow.commit()
         if item.segment == "particulier":
             await _release(settings, item.user_id, database)

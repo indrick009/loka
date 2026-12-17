@@ -11,6 +11,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta
 from enum import StrEnum
+from zoneinfo import ZoneInfo
 
 from loka.bounded_contexts.auth.domain.value_objects.phone_number import PhoneNumber
 from loka.shared.domain.aggregate import AggregateRoot
@@ -32,6 +33,8 @@ TASK_RESUME_WINDOW = timedelta(days=30)
 # an hour ago (journal of 7 Nov 2026: « toujours dans la même adresse » after a
 # food search, and the place had been wiped with the task).
 MEMORY_KEY = "_memory"
+# The day of the daily allowance of unprompted messages: Cameroon's.
+PUSH_DAY_ZONE = ZoneInfo("Africa/Douala")
 MEMORY_TASKS = 4
 _NOT_FACTS = frozenset({"next_question", "abort_reason", MEMORY_KEY})
 
@@ -302,6 +305,28 @@ class ConversationSession(AggregateRoot):
         if ensure_utc(now) - ended > TASK_RESUME_WINDOW or not isinstance(facts, dict):
             return {}
         return {k: v for k, v in facts.items() if not str(k).startswith("_")}
+
+    def allow_push(self, kind: str, *, now: datetime, limit: int) -> bool:
+        """Count one unprompted message of ``kind`` today, if there is room.
+
+        Kept in the memory, so a new task does not reset it. One of each kind a
+        day, ``limit`` in all: a restaurateur got the menu reminder, a
+        relaunch and a proposal the same morning (journal of 15 Dec 2026).
+        """
+        day = ensure_utc(now).astimezone(PUSH_DAY_ZONE).date().isoformat()
+        memory = self.memory
+        pushes = memory.get("pushes")
+        kinds = (
+            list(pushes.get("kinds") or [])
+            if isinstance(pushes, dict) and pushes.get("day") == day
+            else []
+        )
+        if kind in kinds or len(kinds) >= limit:
+            return False
+        memory["pushes"] = {"day": day, "kinds": [*kinds, kind]}
+        self.context[MEMORY_KEY] = memory
+        self._touch(now)
+        return True
 
     def _remembered(self) -> dict[str, object]:
         """The context a new task starts with: only the memory, the task folded in."""

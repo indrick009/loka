@@ -22,6 +22,10 @@ from loka.bounded_contexts.conversation.domain.repositories.conversation_session
 from loka.shared.application.context import current_context
 from loka.shared.application.unit_of_work import UnitOfWork
 from loka.shared.domain.errors import DomainError
+from loka.shared.infrastructure.conversation_log import journal
+
+# Messages idia sends unasked, per member and per day (Douala).
+PUSHES_PER_DAY = 2
 
 
 class ConversationDesk:
@@ -59,6 +63,7 @@ class ConversationDesk:
         delay_seconds: float = 0,
         voiced: bool = True,
         document_name: str | None = None,
+        push: str | None = None,
     ) -> bool:
         """Write to another user, on the thread he last used. ``False`` when he has none.
 
@@ -70,10 +75,20 @@ class ConversationDesk:
         With ``media_object_key`` the stored image goes out, ``text`` as its caption;
         with ``document_name`` too, it goes as a file of that name, full quality.
         ``delay_seconds`` holds it back, so a photo follows the list it illustrates.
+
+        ``push`` names a message idia sends unasked (a reminder, a proposal, a
+        relaunch): it goes only within the member's daily allowance, one of
+        each kind and ``PUSHES_PER_DAY`` in all; ``False`` when it is spent.
         """
         session = await self._sessions.latest_by_user(user_id)
         if session is None:
             return False
+        if push is not None:
+            observed = session.revision
+            if not session.allow_push(push, now=now, limit=PUSHES_PER_DAY):
+                journal("push_skipped", session.phone.e164, kind=push)
+                return False
+            await self._sessions.save(session, expected_revision=observed)
         if steer is not None:
             await self._move(
                 session,

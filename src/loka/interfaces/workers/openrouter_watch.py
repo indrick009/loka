@@ -29,7 +29,7 @@ _logger = get_logger(__name__)
 
 ALERT_PHONE = "+237692617975"
 CHECK_EVERY_SECONDS = 30 * 60
-ALERT_EVERY_SECONDS = 6 * 3600
+ALERT_EVERY_SECONDS = 24 * 3600  # once a day (decision of 17 Dec 2026)
 _ALERTED_KEY = "openrouter:alerted"
 _CREDITS_URL = "https://openrouter.ai/api/v1/credits"
 

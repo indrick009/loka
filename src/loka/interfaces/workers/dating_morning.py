@@ -75,7 +75,8 @@ async def propose_once(
             # Written by the agent from the member's situation, the card after it.
             what = f"{notices.morning_hello()} {notices.proposal(other, 'fr')}"
             if await turns.writer.tell(
-                desk, member, what, now=now, card=other, steer=proposing(other)
+                desk, member, what, now=now, card=other, steer=proposing(other),
+                push="dating_morning",
             ):
                 journal(
                     "dating_morning", str(member.user_id), other=other.first_name, why=result.why
