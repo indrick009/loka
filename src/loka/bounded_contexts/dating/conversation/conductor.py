@@ -38,6 +38,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
 from loka.bounded_contexts.dating.domain.attributes import ASKABLE, MUST, Wish
 from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent, DatingSituation
 from loka.bounded_contexts.dating.domain.profile import Profile
+from loka.bounded_contexts.dating.domain.store import DatingStore
 from loka.bounded_contexts.dating.domain.talk_reader import TalkLine
 from loka.bounded_contexts.dating.presentation import fallback
 from loka.shared.domain.knowledge.speech import STICKER_PREFIX
@@ -230,7 +231,7 @@ async def describe(
     left = (
         f"{len(ranked)} personne(s) compatible(s)"
         if ranked
-        else "personne de compatible pour l'instant (critères, âge ou endroit où il cherche)"
+        else "personne de compatible pour l'instant. " + await _if_widened(store, member, now)
     )
     last_no = next(((o, r) for o, liked, r in recent[:1] if not liked), None)
     said = [line.text for line in thread if line.speaker == "member"] + ([text] if text else [])
@@ -252,6 +253,29 @@ async def describe(
         asked=asked,
         register=register_of(said),
     )
+
+async def _if_widened(store: DatingStore, member: Profile, now: datetime) -> str:
+    """Who widening would bring, counted before it is offered: « tu veux élargir ? »
+    was asked three times when widening brought nobody (journal of 15 Dec 2026)."""
+    anywhere = ("PEU_IMPORTE",)
+    tries = {
+        "la ville": replace(member, looking=anywhere),
+        "l'âge": replace(member, age_min=None, age_max=None),
+        "les deux": replace(member, looking=anywhere, age_min=None, age_max=None),
+    }
+    counts = {
+        what: len(await ranked_for(store, wider, now=now))
+        for what, wider in tries.items()
+        if wider != member
+    }
+    if not any(counts.values()):
+        return (
+            "Élargir n'amènerait personne : ne propose pas d'élargir, dis-le "
+            "franchement et qu'idia le préviendra dès qu'une personne compatible s'inscrit."
+        )
+    found = ", ".join(f"{what} → {n}" for what, n in counts.items() if n)
+    return f"En élargissant ({found} personne(s)) : propose seulement ce qui en amène."
+
 
 def _asked(turn: PlugTurn) -> str | None:
     """The question asked before the member's yes goes on, if one waits."""
