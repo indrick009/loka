@@ -3,6 +3,10 @@
 « Même chose » brings yesterday's menu back (``same_menu``). Once a day per
 restaurant, between 07:00 and 11:00 in Douala, and never into a conversation
 under way: a busy owner is tried again at the next beat, until 11:00.
+
+An owner who answered none of the last ``UNANSWERED_LIMIT`` reminders is no
+longer reminded (decision of 27 Dec 2026): a message from him, whatever it
+says, starts them again.
 """
 
 from __future__ import annotations
@@ -11,6 +15,8 @@ import asyncio
 from datetime import UTC, datetime
 
 from redis.asyncio import Redis
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from loka.bounded_contexts.conversation.application.plugs.desk import ConversationDesk
 from loka.bounded_contexts.conversation.application.plugs.turn import Steer
@@ -36,6 +42,35 @@ _logger = get_logger(__name__)
 SWEEP_INTERVAL_SECONDS = 900.0
 FIRST_HOUR, LAST_HOUR = 7, 11
 _KEY = "food:menu-reminder:{restaurant}:{day}"
+UNANSWERED_LIMIT = 3
+# Reminders sent since the owner last wrote, and when the last one went.
+_UNANSWERED = "food:menu-reminder:unanswered:{restaurant}"
+
+
+async def _owner_wrote_since(session: AsyncSession, owner: object, since: datetime) -> bool:
+    """Whether the owner sent idia anything after ``since``."""
+    wrote = await session.scalar(
+        text(
+            "select exists(select 1 from inbound_messages "
+            "where sender_user_id = :u and received_at > :t)"
+        ),
+        {"u": owner, "t": since},
+    )
+    return bool(wrote)
+
+
+async def _interested(
+    redis: Redis, session: AsyncSession, restaurant: object, owner: object
+) -> bool:
+    """Not once ``UNANSWERED_LIMIT`` reminders in a row went unanswered."""
+    key = _UNANSWERED.format(restaurant=restaurant)
+    state = await redis.hgetall(key)
+    count, last = int(state.get("count") or 0), state.get("last")
+    since = datetime.fromisoformat(str(last)) if last else None
+    if count and since and await _owner_wrote_since(session, owner, since):
+        await redis.delete(key)
+        return True
+    return count < UNANSWERED_LIMIT
 
 
 async def remind_once(database: Database, redis: Redis, *, now: datetime) -> int:
@@ -57,6 +92,10 @@ async def remind_once(database: Database, redis: Redis, *, now: datetime) -> int
                 continue
             if await desk.busy(restaurant.owner_user_id, now=now):
                 continue
+            if not await _interested(
+                redis, uow.session, restaurant.restaurant_id, restaurant.owner_user_id
+            ):
+                continue
             last = await store.last_menu(restaurant.restaurant_id)
             told = await desk.notify(
                 restaurant.owner_user_id,
@@ -69,6 +108,11 @@ async def remind_once(database: Database, redis: Redis, *, now: datetime) -> int
                 ),
             )
             await redis.set(key, "1", ex=2 * 86400)
+            if told:
+                tally = _UNANSWERED.format(restaurant=restaurant.restaurant_id)
+                await redis.hincrby(tally, "count", 1)
+                await redis.hset(tally, "last", now.isoformat())
+                await redis.expire(tally, 60 * 86400)
             sent += int(told)
         await uow.commit()
     if sent:
