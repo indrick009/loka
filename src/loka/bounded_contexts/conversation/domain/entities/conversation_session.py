@@ -306,6 +306,17 @@ class ConversationSession(AggregateRoot):
             return {}
         return {k: v for k, v in facts.items() if not str(k).startswith("_")}
 
+    def may_push(self, kind: str, *, now: datetime, limit: int) -> bool:
+        """Whether ``allow_push`` would let one more ``kind`` through today."""
+        day = ensure_utc(now).astimezone(PUSH_DAY_ZONE).date().isoformat()
+        pushes = self.memory.get("pushes")
+        kinds = (
+            list(pushes.get("kinds") or [])
+            if isinstance(pushes, dict) and pushes.get("day") == day
+            else []
+        )
+        return kind not in kinds and len(kinds) < limit
+
     def allow_push(self, kind: str, *, now: datetime, limit: int) -> bool:
         """Count one unprompted message of ``kind`` today, if there is room.
 

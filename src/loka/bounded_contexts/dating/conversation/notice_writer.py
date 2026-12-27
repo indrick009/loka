@@ -56,6 +56,10 @@ class NoticeWriter:
         must name; with the numbers of ``what``, else the voice says ``what``
         — told « Kerane n'a pas donné suite », the agent wrote about the
         member's criteria instead (check of 2 Dec 2026)."""
+        if push is not None and not await desk.may_push(member.user_id, push, now=now):
+            # Checked before the model writes: a nudge refused by the daily
+            # allowance was rewritten every 15 minutes all night, 26 to 27 Dec 2026.
+            return False
         written = await self._written(
             desk, member, what, now=now, language=language, card=card
         )

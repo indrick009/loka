@@ -92,6 +92,10 @@ class PlugDesk(Protocol):
 
     async def notify_phone(self, phone: str, text: str, *, now: datetime) -> bool: ...
 
+    async def may_push(self, user_id: uuid.UUID, kind: str, *, now: datetime) -> bool:
+        """Whether an unprompted message of ``kind`` would still go today."""
+        ...
+
     async def session_of(self, user_id: uuid.UUID) -> uuid.UUID | None:
         """The conversation another user was last written to on."""
         ...

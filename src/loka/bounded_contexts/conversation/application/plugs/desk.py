@@ -129,6 +129,12 @@ class ConversationDesk:
         )
         return True
 
+    async def may_push(self, user_id: uuid.UUID, kind: str, *, now: datetime) -> bool:
+        """Whether an unprompted ``kind`` would still go today: asked before a
+        model writes it, so a refused message costs nothing."""
+        session = await self._sessions.latest_by_user(user_id)
+        return session is not None and session.may_push(kind, now=now, limit=PUSHES_PER_DAY)
+
     async def busy(self, user_id: uuid.UUID, *, now: datetime) -> bool:
         """A question of his is open and he wrote lately: a notice would cut in.
 
