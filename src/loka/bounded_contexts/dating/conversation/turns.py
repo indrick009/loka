@@ -119,7 +119,26 @@ def _reason_in(text: str) -> str | None:
     return " ".join(text.split())
 
 
+# Asked about the person sought, the member speaks of someone else: what he
+# says there never rewrites who he is. « entre 25 ans et 35 ans » made Patrick,
+# 29, become 25; « 27-33 ans … je veux un homme » made Patricia, a woman of 23,
+# a man of 33 (journal of 28 Dec 2026, 10:09 and 10:37).
+_SOUGHT_FIELDS = frozenset({"ages", "looking"})
+_OWN_FIELDS = ("age", "sex", "first_name")
+_AN_AGE = re.compile(r"\b(1[89]|[2-9]\d)\b")
 
+
+def _sought_only(turn: PlugTurn, known: dict[str, object]) -> dict[str, object]:
+    kept = dict(known)
+    for name in _OWN_FIELDS:
+        before = turn.session.context.get(name)
+        if before is not None and name in turn.facts:
+            kept[name] = before
+    if turn.open_field == "ages" and "ages" not in turn.facts:
+        ages = sorted({int(n) for n in _AN_AGE.findall(turn.text or "")})
+        if ages:
+            kept["ages"] = {"min": ages[0], "max": ages[-1] if len(ages) > 1 else None}
+    return kept
 
 
 class DatingTurns:
@@ -355,18 +374,8 @@ class DatingTurns:
 
     async def _register(self, turn: PlugTurn, desk: PlugDesk, user: uuid.UUID) -> TurnOutcome:
         known, lang = turn.known, turn.language
-        before_age = turn.session.context.get("age")
-        read_age = turn.facts.get("age")
-        if (
-            turn.open_field == "ages"
-            and isinstance(before_age, int)
-            and isinstance(read_age, int)
-            and "ages" not in turn.facts
-        ):
-            # Asked the age sought, « entre 25 ans et 35 ans » was read as his own
-            # age: Patrick went from 29 to 25 and was asked the range again until
-            # held (journal of 28 Dec 2026, 10:09). An age said there is sought.
-            known = {**known, "age": before_age, "ages": {"min": read_age, "max": None}}
+        if turn.open_field in _SOUGHT_FIELDS:
+            known = _sought_only(turn, known)
         unasked = {name for name in ASKED_ONLY if name in turn.facts and turn.open_field != name}
         if unasked:
             # Only answers to their own questions: observed live, « je cherche une

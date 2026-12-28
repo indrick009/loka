@@ -235,6 +235,10 @@ def validate(entities: dict[str, Any], flow: FlowName) -> ExtractedFacts:
     rejected.pop("place", None)
     for name, longest in (("first_name", 40), ("profession", 80), ("country", 60)):
         value = text_of(entities.get(name), longest=longest)
+        if name == "first_name" and value and any(ch.isdigit() for ch in value):
+            # A whole « Patricia / 23ans / Femme / … » became the first name
+            # (journal of 28 Dec 2026, 10:29): a name has no digits.
+            value = None
         if value and len(value) >= 2:
             facts[name] = value[0].upper() + value[1:]
     city = text_of(entities.get("city"), longest=60)
