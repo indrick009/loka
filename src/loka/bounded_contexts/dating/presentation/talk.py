@@ -33,6 +33,20 @@ def opened(other: Profile, language: str) -> str:
     )
 
 
+def away(other: Profile, language: str) -> str:
+    """The other is not on WhatsApp now: said at once, so no one waits for an
+    instant answer and leaves (Daryl, 28 Dec 2026, 08:45 to 08:57)."""
+    if _fr(language):
+        return (
+            f"{other.first_name} n'est pas en ligne en ce moment : tes messages l'attendent "
+            "et je te transmets sa réponse dès son retour."
+        )
+    return (
+        f"{other.first_name} is not online right now: your messages wait for them and I "
+        "pass on the answer as soon as they are back."
+    )
+
+
 def waiting(other: Profile) -> str:
     return f"{other.first_name} t'a aussi dit oui ! Je vous mets en relation très bientôt."
 

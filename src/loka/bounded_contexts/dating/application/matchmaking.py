@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from loka.bounded_contexts.dating.application.results import (
     AfterYes,
@@ -32,7 +32,12 @@ from loka.bounded_contexts.dating.domain.attributes import (
     missing_fact,
 )
 from loka.bounded_contexts.dating.domain.judge import SHORTLIST, MatchJudge
-from loka.bounded_contexts.dating.domain.matching import appeal, best_candidates, tastes_of
+from loka.bounded_contexts.dating.domain.matching import (
+    appeal,
+    best_candidates,
+    is_active,
+    tastes_of,
+)
 from loka.bounded_contexts.dating.domain.profile import LOOKING, Profile
 from loka.bounded_contexts.dating.domain.profile_reader import ProfileReader
 from loka.bounded_contexts.dating.domain.store import DatingStore
@@ -71,7 +76,16 @@ async def pick(
 ) -> tuple[Profile, float, str]:
     """The model's pick among the best few, read both ways; else the first.
     Its score is weighed by how often each profile was turned down."""
-    shortlist = [profile for profile, _ in ranked[:SHORTLIST]]
+    # The model chooses among the active first: it never prefers a silent
+    # member over one who answers (see ``is_active``).
+    wrote = await store.last_wrote()
+    now = datetime.now(UTC)
+    lead = is_active(wrote.get(ranked[0][0].user_id), now)
+    shortlist = [
+        profile
+        for profile, _ in ranked[:SHORTLIST]
+        if is_active(wrote.get(profile.user_id), now) == lead
+    ]
     if judge is None or len(shortlist) < 2:
         return ranked[0][0], ranked[0][1], ""
     history = tuple(

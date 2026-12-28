@@ -97,6 +97,9 @@ def _steer(talk: Talk, other: Profile) -> Steer:
     )
 
 
+# The other wrote longer ago than this: the one who opens is told they are away.
+_AWAY_SECONDS = 2 * 3600
+
 class DatingTalk:
     def __init__(
         self,
@@ -180,6 +183,9 @@ class DatingTalk:
             steer=_steer(talk, member),
         )
         opened = talk_texts.opened(other, turn.language)
+        last = (await self._store.last_wrote()).get(other.user_id)
+        if last is None or (turn.now - last).total_seconds() > _AWAY_SECONDS:
+            opened = f"{opened}\n{talk_texts.away(other, turn.language)}"
         return await self._reply(turn, desk, talk, other, f"{prefix}\n{opened}".strip())
 
     async def apply(

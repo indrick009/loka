@@ -100,6 +100,18 @@ def interest(a: Profile, b: Profile, taste_of_a: Vector | None = None) -> float:
     return max(score, _FLOOR)
 
 
+ACTIVE_DAYS = 7
+
+
+def is_active(last: datetime | None, now: datetime | None) -> bool:
+    """Wrote to idia in the last week: likely to answer a yes.
+    28 of 34 men's yeses went to women silent for over a week, and none was
+    answered (28 Dec 2026): the active come first, whatever the score."""
+    if last is None or now is None:
+        return False
+    return (now - last).total_seconds() <= ACTIVE_DAYS * 86400
+
+
 def activity(last: datetime | None, now: datetime | None) -> float:
     """Someone who wrote lately answers: they come first."""
     if last is None or now is None:
@@ -146,7 +158,9 @@ def best_candidates(
             * activity(wrote.get(other.user_id), now)
         )
         ranked.append((other, round(score, 4)))
-    ranked.sort(key=lambda item: item[1], reverse=True)
+    ranked.sort(
+        key=lambda item: (is_active(wrote.get(item[0].user_id), now), item[1]), reverse=True
+    )
     return ranked
 
 
