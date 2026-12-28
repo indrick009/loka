@@ -4,11 +4,16 @@ Proposals only came when a member wrote « rencontre »: Aimée, quiet since the
 24th, was never shown anyone again (decision of 26 Nov 2026). Once a day,
 between ``HOUR`` and ``HOUR + 1`` (Douala), a member with no talk, no recent
 match and nothing asked lately gets the best profile they have not answered.
+
+One newcomer was the best pick of 18 members the same morning (28 Dec 2026):
+a person is proposed to ``SHOWN_PER_MORNING`` members at most per round, the
+others get their next best, or wait for the next morning.
 """
 
 from __future__ import annotations
 
 import asyncio
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from redis.asyncio import Redis
@@ -39,6 +44,8 @@ QUIET_HOURS = 20
 MATCH_QUIET_DAYS = 7
 _KEY = "dating:morning:{day}:{profile}"
 _KEEP_SECONDS = 2 * 86400
+SHOWN_PER_MORNING = 3
+_SHOWN = "dating:morning:{day}:shown"
 
 
 async def propose_once(
@@ -53,6 +60,8 @@ async def propose_once(
         store = SqlAlchemyDatingStore(uow.session)
         desk = ConversationDesk(uow, uow.repository(CONVERSATION_SESSION_REPOSITORY))
         wrote = await store.last_wrote()
+        shown_key = _SHOWN.format(day=local.date().isoformat())
+        shown = {str(k): int(v) for k, v in (await redis.hgetall(shown_key)).items()}
         for member in await store.members():
             key = _KEY.format(day=local.date().isoformat(), profile=member.profile_id)
             last = wrote.get(member.user_id)
@@ -67,10 +76,17 @@ async def propose_once(
             if await desk.busy(member.user_id, now=now):
                 continue
             # The matchmaker chooses, as in the conversation (``Matchmaking``).
-            result = await turns.matchmaking.next_for(member, now=now)
-            await redis.set(key, "1", ex=_KEEP_SECONDS)
+            spare = frozenset(
+                uuid.UUID(k) for k, n in shown.items() if n >= SHOWN_PER_MORNING
+            )
+            result = await turns.matchmaking.next_for(member, now=now, spare=spare)
             if not isinstance(result, Proposed):
+                # Not marked when only the spared were left: a sweep of the
+                # same hour may find someone else, the next morning surely.
+                if not spare:
+                    await redis.set(key, "1", ex=_KEEP_SECONDS)
                 continue
+            await redis.set(key, "1", ex=_KEEP_SECONDS)
             other = result.person
             # Written by the agent from the member's situation, the card after it.
             what = f"{notices.morning_hello()} {notices.proposal(other, 'fr')}"
@@ -81,6 +97,9 @@ async def propose_once(
                 journal(
                     "dating_morning", str(member.user_id), other=other.first_name, why=result.why
                 )
+                shown[str(other.profile_id)] = shown.get(str(other.profile_id), 0) + 1
+                await redis.hincrby(shown_key, str(other.profile_id), 1)
+                await redis.expire(shown_key, _KEEP_SECONDS)
                 sent += 1
         await uow.commit()
     return sent

@@ -135,12 +135,23 @@ class Matchmaking:
                 silent.append(other.first_name)
         return Standing(tuple(waiting), tuple(silent))
 
-    async def next_for(self, member: Profile, *, now: datetime) -> Next:
-        """Who to show now: a pending mutual yes first, else the matchmaker's pick."""
+    async def next_for(
+        self, member: Profile, *, now: datetime, spare: frozenset[uuid.UUID] = frozenset()
+    ) -> Next:
+        """Who to show now: a pending mutual yes first, else the matchmaker's pick.
+
+        ``spare``: people not to show this time, when others can be shown
+        instead (the morning round spreads its proposals)."""
         partner = await partner_waiting(self._store, member)
         if partner is not None:
             return BothSaidYes(partner)
         ranked = await ranked_for(self._store, member, now=now)
+        if spare and ranked:
+            ranked = [(other, score) for other, score in ranked if other.profile_id not in spare]
+            if not ranked:
+                return NobodyLeft(
+                    await self.standing(member), seen_any=True, wider_place_helps=False
+                )
         if ranked:
             other, score, why = await pick(
                 self._store, self._judge, member, ranked, await self._store.refusals()
