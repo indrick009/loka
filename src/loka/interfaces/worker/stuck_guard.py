@@ -58,10 +58,13 @@ _ASKING_TEAM = {
 # remove a dish read « C'est publié ! » again (load test of 1 Dec 2026).
 REPEATED = "repeated_reply"
 _RESCUE = {
-    "fr": "Pardon, j'ai l'impression qu'on tourne en rond 🙏 Dis-le-moi autrement, "
-    "ou dis-moi simplement ce que tu veux faire maintenant.",
-    "en": "Sorry, I think we are going round in circles 🙏 Say it another way, or "
-    "just tell me what you want to do now.",
+    # Only said when the model could not restate the reply, which is when it is
+    # down: the member is not asked to rephrase what he said rightly (seven
+    # « on tourne en rond, dis-le autrement » on 28 Dec 2026, five in an outage).
+    "fr": "Pardon, j'ai un petit souci de mon côté 🙏 Je regarde ta réponse et je "
+    "reviens vers toi très vite.",
+    "en": "Sorry, I have a small issue on my side 🙏 I'm looking at your answer and "
+    "will get back to you shortly.",
 }
 
 

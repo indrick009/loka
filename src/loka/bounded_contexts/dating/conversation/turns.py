@@ -129,10 +129,13 @@ _AN_AGE = re.compile(r"\b(1[89]|[2-9]\d)\b")
 
 
 def _sought_only(turn: PlugTurn, known: dict[str, object]) -> dict[str, object]:
+    """Who the member is changes only when he is asked it: « je voudrais une
+    demoiselle … 23 ans maximum » in his description made Leo, a man of 26, a
+    woman of 23 shown men (journal of 28 Dec 2026, 20:41)."""
     kept = dict(known)
     for name in _OWN_FIELDS:
         before = turn.session.context.get(name)
-        if before is not None and name in turn.facts:
+        if before is not None and name in turn.facts and turn.open_field != name:
             kept[name] = before
     if turn.open_field == "ages" and "ages" not in turn.facts:
         ages = sorted({int(n) for n in _AN_AGE.findall(turn.text or "")})
@@ -374,8 +377,7 @@ class DatingTurns:
 
     async def _register(self, turn: PlugTurn, desk: PlugDesk, user: uuid.UUID) -> TurnOutcome:
         known, lang = turn.known, turn.language
-        if turn.open_field in _SOUGHT_FIELDS:
-            known = _sought_only(turn, known)
+        known = _sought_only(turn, known)
         unasked = {name for name in ASKED_ONLY if name in turn.facts and turn.open_field != name}
         if unasked:
             # Only answers to their own questions: observed live, « je cherche une

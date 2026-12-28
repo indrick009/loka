@@ -30,7 +30,9 @@ class MobileMoneyPayments:
                 message=label,
             )
         except DomainError as exc:
-            _logger.warning("ticket_payment_refused", error=exc.message)
+            # Fapshi's own reason, kept: the first unlock refused on 28 Dec 2026
+            # left only « Fapshi rejected the request » to go on.
+            _logger.warning("ticket_payment_refused", error=exc.message, **exc.context)
             return None
         return initiation.provider_reference
 
