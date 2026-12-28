@@ -43,6 +43,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
     PROPOSED_KEY,
     TRAIT_KEY,
 )
+from loka.bounded_contexts.dating.conversation.shown import remember_shown, shown_before
 from loka.bounded_contexts.dating.domain.matching import wishes_fit
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.presentation import notices as said
@@ -238,7 +239,9 @@ class TurnActions:
             )
         if self.outcome is not None:
             return self._refuse("next_person", "une discussion vient de s'ouvrir")
-        result = await self._mm.next_for(self.member, now=self._turn.now)
+        result = await self._mm.next_for(
+            self.member, now=self._turn.now, spare=shown_before(self._turn.session)
+        )
         self.result = result
         if isinstance(result, BothSaidYes):
             return await self._both_said_yes(result.person, "next_person")
@@ -351,6 +354,7 @@ class TurnActions:
             },
         )
         self.proposed = other
+        remember_shown(self._turn.session, other)
         await send_card(
             self._desk, self.member.user_id, other, now=self._turn.now,
             language=self._turn.language,

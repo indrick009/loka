@@ -40,6 +40,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
     UNLOCK_KEY,
 )
 from loka.bounded_contexts.dating.conversation.notice_writer import NoticeWriter
+from loka.bounded_contexts.dating.conversation.shown import remember_shown, shown_before
 from loka.bounded_contexts.dating.conversation.spec import DATING, country_of
 from loka.bounded_contexts.dating.conversation.talk import DatingTalk, ThreadOf
 from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent
@@ -448,6 +449,8 @@ class DatingTurns:
         )
         refusals = await self._store.refusals()
         ranked = await ranked_for(self._store, member, now=turn.now)
+        seen = shown_before(turn.session)
+        ranked = [(other, score) for other, score in ranked if other.profile_id not in seen]
         if not ranked:
             state = await self._standing(member, lang)
             raw = turn.session.context.get("_quiet")
@@ -495,6 +498,7 @@ class DatingTurns:
                 PROPOSED_AT: turn.now.timestamp(),
             },
         )
+        remember_shown(turn.session, other)
         await send_card(desk, member.user_id, other, now=turn.now, language=lang)
         text = f"{prefix}\n{notices.proposal(other, lang)}".strip()
         return say(text, question=LIKE_KEY, step=FlowStep.COLLECT_CHOICE)
