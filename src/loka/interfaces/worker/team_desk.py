@@ -38,6 +38,7 @@ from loka.bounded_contexts.conversation.application.services.unsupported import 
 )
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import (
     ConversationSession,
+    FlowStep,
 )
 from loka.bounded_contexts.conversation.domain.events.message_events import (
     WhatsAppMessageSendRequested,
@@ -149,7 +150,10 @@ class TeamDesk:
                 )
             else:
                 topic = unsupported_topic(text) if text else None
-                if topic is None and not admin:
+                # Answering yes or no to what was shown is progress, not a
+                # conversation going nowhere: Yvan and ••5693, going through
+                # the profiles, were put on hold (journal of 28 Dec 2026).
+                if topic is None and not admin and session.step != FlowStep.COLLECT_CHOICE:
                     topic = await self._too_long(phone)
                 if topic is None:
                     return False

@@ -37,6 +37,9 @@ from loka.shared.domain.clock import ensure_utc
 # A line of the thread is context, not a transcript: a pasted essay must not
 # turn every later prompt into a long one.
 _EXCHANGE_CHARS = 280
+# The member's own lines are kept whole: Joseph pasted his services and said
+# « c'est ça plus haut », and idia only saw the first 280 characters (28 Dec 2026).
+_MEMBER_CHARS = 2000
 
 
 class SqlAlchemyConversationExchanges:
@@ -75,7 +78,10 @@ class SqlAlchemyConversationExchanges:
             select(thread.c.speaker, thread.c.text).order_by(thread.c.at.desc()).limit(limit)
         )
         return [
-            Exchange(speaker=speaker, text=str(text)[:_EXCHANGE_CHARS])
+            Exchange(
+                speaker=speaker,
+                text=str(text)[: _EXCHANGE_CHARS if speaker == "idia" else _MEMBER_CHARS],
+            )
             for speaker, text in result.all()
         ][::-1]
 
