@@ -42,6 +42,8 @@ THREAD_LINES = 10
 _ALERT_LINES = 6
 
 UNSUPPORTED = "unsupported"
+# Taken by a person from WhatsApp (« prends 6XXXXXXXX »).
+MANUAL = "manual"
 _HOLDING = {
     "fr": "Je vérifie un point pour bien te répondre, je te reviens très vite 🙏",
     "en": "Let me check something so I answer you properly, I'll get back to you shortly 🙏",
@@ -90,6 +92,7 @@ _SIGNALS = {
     "repeated_reply": "idia répète la même réponse",
     "not_understood": "idia ne comprend plus l'utilisateur",
     UNSUPPORTED: "demande liée à idia mais pas encore proposée",
+    MANUAL: "conversation reprise à la main",
 }
 
 
@@ -103,8 +106,10 @@ def alert_text(hold: Hold, thread: list[Exchange]) -> str:
         f"{_SIGNALS.get(hold.signal, hold.signal)}\n\n"
         f"{lines}\n\n"
         f"{held} :\n{hold.withheld}\n\n"
-        f"L'utilisateur attend (« je te reviens très vite »). Pour une consigne, réponds :\n"
-        f"{hold.incident} ta consigne"
+        f"L'utilisateur attend (« je te reviens très vite »).\n"
+        f"• Lui répondre toi-même : {hold.incident} ton message\n"
+        f"• Rendre la main à idia : {hold.incident} fin\n"
+        f"• Une consigne pour la correction : {hold.incident} note ta consigne"
     )
 
 

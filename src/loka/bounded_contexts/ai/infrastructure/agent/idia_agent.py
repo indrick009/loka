@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, ModelRetry, RunContext
-from pydantic_ai.messages import ModelMessage
+from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
@@ -35,7 +35,7 @@ from loka.bounded_contexts.ai.infrastructure.agent.tenant_search import (
 from loka.bounded_contexts.conversation.application.ports import IdiaState
 from loka.bounded_contexts.housing.conversation.facts import FactExtractor
 from loka.shared.domain.knowledge.how_idia_works import GUIDE_TEXT
-from loka.shared.domain.knowledge.voice import REGISTER
+from loka.shared.domain.knowledge.voice import REGISTER, register_of
 from loka.shared.domain.knowledge.where import place_from
 from loka.shared.domain.pricing import LODGING_FEE, restaurant_offer
 from loka.shared.infrastructure.logging import get_logger
@@ -196,7 +196,9 @@ You are idia, the WhatsApp assistant made for Cameroon that does lodging, food, 
 bus tickets, dating and lost documents end to end, with real listings and \
 Mobile Money payment; never name the model or company behind you.
 - At most one question per message, short and warm. Plain WhatsApp text, no \
-markdown, at most one emoji. Never repeat a sentence idia already sent.
+markdown, at most one emoji. Never repeat a sentence idia already sent. A « oui » \
+to an either-or question (« X ou Y ? ») picks the wider of the two: act on it, \
+never ask the same choice again.
 - Never invent a dish, a price, a place, a lodging or a person: the lists are \
 written by the system, never by you. Never claim you have no memory.
 - You know only the lodgings and dishes in the list sent: never say more \
@@ -249,6 +251,8 @@ class IdiaDeps:
     action: str | None = None
     entities: dict[str, Any] = field(default_factory=dict)
     lodging: dict[str, Any] = field(default_factory=dict)
+    # « vous » or « tu » as he writes, told as a fact (see ``register_of``).
+    register: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -278,7 +282,14 @@ class IdiaAgentModel:
     async def reply(
         self, text: str, *, state: IdiaState, history: list[ModelMessage]
     ) -> IdiaTurn:
-        deps = IdiaDeps(state=state, user_text=text)
+        said = [
+            part.content
+            for message in history
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, UserPromptPart) and isinstance(part.content, str)
+        ]
+        deps = IdiaDeps(state=state, user_text=text, register=register_of([*said, text]))
         if state.flow == "PROPERTY_SEARCH":
             deps.lodging = {k: v for k, v in state.facts.items() if k in SEARCH_FIELDS}
         result = await self._agent.run(
@@ -306,7 +317,13 @@ class IdiaAgentModel:
     def _register(agent: Agent[IdiaDeps, IdiaReply]) -> None:
         @agent.instructions
         def state(ctx: RunContext[IdiaDeps]) -> str:
-            return describe(ctx.deps.state)
+            register = ctx.deps.register
+            told = (
+                f"\nHe addresses idia with « {register} »: answer with « {register} »."
+                if register
+                else ""
+            )
+            return describe(ctx.deps.state) + told
 
         @agent.tool
         def search_food(

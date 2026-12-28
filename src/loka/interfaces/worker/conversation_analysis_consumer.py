@@ -45,6 +45,7 @@ from loka.interfaces.worker.privacy_desk import PrivacyDesk
 from loka.interfaces.worker.referral_desk import ReferralDesk
 from loka.interfaces.worker.stuck_guard import UNSUPPORTED
 from loka.interfaces.worker.team_desk import TeamDesk
+from loka.interfaces.worker.voice_desk import VoiceDesk
 from loka.shared.infrastructure.broker.consumer import (
     ConsumerBase,
     PermanentHandlerError,
@@ -161,6 +162,7 @@ class ConversationAnalysisConsumer(ConsumerBase):
         self._referral = ReferralDesk(database, settings)
         self._closing = ClosingDesk(database)
         self._maintenance = MaintenanceDesk(database, redis, settings)
+        self._voice = VoiceDesk(database, settings)
 
     async def _moves_on(self, hold: Any, message_id: uuid.UUID) -> bool:
         """Whether a thread held for an unoffered request now asks for something else."""
@@ -179,6 +181,8 @@ class ConversationAnalysisConsumer(ConsumerBase):
 
     async def handle(self, payload: dict[str, Any]) -> None:
         message_id, session_id = parse_analysis_payload(payload)
+        # A voice note is read as the words it says, by every desk below.
+        await self._voice.transcribe(message_id)
         # « I-7F3A2C … » from the admin, even while the admin's own thread is held.
         if await self._team.note(message_id, session_id):
             return
@@ -186,14 +190,14 @@ class ConversationAnalysisConsumer(ConsumerBase):
         if await self._maintenance.handle(message_id, session_id):
             return
         hold = await self._holds.get(session_id)
-        if hold is not None and _expired(hold, datetime.now(UTC)):
+        if hold is not None and not hold.manual and _expired(hold, datetime.now(UTC)):
             # Nobody released it in time: the member is answered again rather
             # than left days without a reply (••0472 waited from 5 to 15 Dec
             # 2026). The team was alerted when it was held.
             await self._holds.release(session_id)
             journal("released", hold.phone, signal=hold.signal, said="expired")
             hold = None
-        if hold is not None and await self._moves_on(hold, message_id):
+        if hold is not None and not hold.manual and await self._moves_on(hold, message_id):
             # Held for something idia does not offer (homework help), then
             # asked for something it does (« je cherche l'amour »): that is
             # answered now, the team still has the first request (journal of
@@ -206,6 +210,8 @@ class ConversationAnalysisConsumer(ConsumerBase):
             # ``interfaces/worker/stuck_guard``).
             await self._holds.note_pending(hold, message_id)
             journal("held", hold.phone, message_id=str(message_id), signal=hold.signal)
+            # The team reads what the member says while a person has the thread.
+            await self._team.forward(hold, message_id)
             _logger.info("message_held", session_id=str(session_id))
             return
         # One turn at a time per conversation. Two messages sent seconds apart

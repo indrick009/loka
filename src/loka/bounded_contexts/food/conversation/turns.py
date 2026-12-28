@@ -21,6 +21,7 @@ from loka.bounded_contexts.conversation.application.use_cases.analyse_conversati
     TurnOutcome,
 )
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import (
+    MEMORY_KEY,
     FlowName,
     FlowStep,
 )
@@ -328,12 +329,13 @@ class FoodTurns:
         lang = turn.language
         raw = turn.session.context.get(SKIPPED)
         skipped = [str(item) for item in raw] if isinstance(raw, list) else []
+        asked = _asked_before(turn)
         gap = next(
             (
                 (dish, need)
                 for dish in menu.open_dishes()
                 for need in dish.missing()
-                if f"{dish.name}:{need}" not in skipped
+                if f"{dish.name}:{need}" not in skipped and f"{dish.name}:{need}" not in asked
             ),
             None,
         )
@@ -343,6 +345,7 @@ class FoodTurns:
                 turn, desk, f"{prefix}\n\n{done}".strip(), context={WAITING_PHOTOS: []}
             )
         dish, needs = gap
+        _remember_asked(turn, f"{dish.name}:{needs}")
         await desk.settle(
             turn,
             step=FlowStep.COLLECT_FIELD,
@@ -662,6 +665,24 @@ _NO = ("non", "no", "laisse", "pas", "trop loin")
 # The open question while a dish is being completed, and what it is about.
 COMPLETE_KEY = FOOD.question_key("complete")
 COMPLETING, NEEDS, SKIPPED = "_completing", "_needs", "_skipped"
+# Each gap of a dish is asked once, ever: « Envoie la photo de Yaourt amandes »
+# came back with each « Même chose », for three weeks (Eatn'smile, 1 to 21
+# Dec 2026). A photo sent later is still taken.
+_ASKED_MEMORY = "food_asked"
+_ASKED_KEPT = 60
+
+
+def _asked_before(turn: PlugTurn) -> set[str]:
+    raw = turn.session.memory.get(_ASKED_MEMORY)
+    return {str(item) for item in raw} if isinstance(raw, list) else set()
+
+
+def _remember_asked(turn: PlugTurn, gap: str) -> None:
+    memory = turn.session.memory
+    raw = memory.get(_ASKED_MEMORY)
+    asked = [str(item) for item in raw] if isinstance(raw, list) else []
+    memory[_ASKED_MEMORY] = [*asked, gap][-_ASKED_KEPT:]
+    turn.session.context[MEMORY_KEY] = memory
 _SKIP = re.compile(r"\b(passer|passe|pas de photo|je n en ai pas|plus tard|suivant)\b")
 
 

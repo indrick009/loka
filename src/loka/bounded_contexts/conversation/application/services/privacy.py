@@ -48,6 +48,26 @@ def is_bare_greeting(text: str) -> bool:
     return fold(text) in _GREETINGS
 
 
+# « Comment fonctionne l'application idia ? »: the welcome is the answer. A
+# second presentation by the model followed it four seconds later, the same
+# list in other words (26 newcomers, 27 Dec 2026).
+_ABOUT_IDIA = re.compile(
+    r"^(bonjour |bonsoir |salut |hello |hi )?"
+    r"(comment (fonctionne|marche|ca marche|ca fonctionne|utiliser)"
+    r"|c'est quoi|qu'est ce que|qu est ce que|tu es qui|vous etes qui|qui es tu"
+    r"|how does|what is)"
+)
+
+
+def asks_about_idia(text: str) -> bool:
+    """A first message that only asks what idia is or how it works."""
+    folded = fold(text)
+    return len(folded.split()) <= 8 and bool(_ABOUT_IDIA.search(folded)) and (
+        "idia" in folded or "ca marche" in folded or "ca fonctionne" in folded
+        or "application" in folded or folded.startswith(("tu es qui", "vous etes qui", "qui es tu"))
+    )
+
+
 def privacy_request(text: str, *, erase_pending: bool) -> Request | None:
     """What the user asks about their data, when that is what the message is about."""
     folded = fold(text)

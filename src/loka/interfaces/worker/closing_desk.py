@@ -11,7 +11,10 @@ A desk that fails lets the message through: never a silence because of it.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import text as sql
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from loka.bounded_contexts.conversation.application.plugs.registry import HOLDING_QUESTIONS
 from loka.bounded_contexts.conversation.application.services.closing import (
@@ -38,6 +41,30 @@ from loka.shared.infrastructure.db.engine import Database
 from loka.shared.infrastructure.logging import get_logger
 
 _logger = get_logger(__name__)
+
+
+# A WhatsApp Business answering machine: « Bonjour bonjour. Merci de nous avoir
+# contacté… » came back to each menu reminder and was answered every time
+# (Eatn'smile, 15 to 23 Dec 2026). The same long message already received
+# from the same number on another day is not a person speaking.
+AUTO_REPLY_MIN_WORDS = 6
+AUTO_REPLY_GAP = timedelta(hours=12)
+
+
+async def _automatic(
+    session: AsyncSession, text: str, message_id: uuid.UUID, now: datetime
+) -> bool:
+    if len(text.split()) < AUTO_REPLY_MIN_WORDS:
+        return False
+    seen = await session.scalar(
+        sql(
+            "select exists(select 1 from inbound_messages i "
+            "join inbound_messages m on m.sender_phone = i.sender_phone "
+            "where m.id = :m and i.id <> :m and i.text = :t and i.received_at < :before)"
+        ),
+        {"m": message_id, "t": text, "before": now - AUTO_REPLY_GAP},
+    )
+    return bool(seen)
 
 
 class ClosingDesk:
@@ -88,6 +115,11 @@ class ClosingDesk:
                 await inbound.mark_processed(message_id)
                 await uow.commit()
                 journal("cancelled", session.phone.e164, text=message.text)
+                return True
+            if await _automatic(uow.session, message.text or "", message_id, now):
+                await inbound.mark_processed(message_id)
+                await uow.commit()
+                journal("auto_reply", session.phone.e164, text=message.text)
                 return True
             if not is_closing(message.text):
                 return False

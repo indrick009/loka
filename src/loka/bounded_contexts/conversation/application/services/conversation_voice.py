@@ -24,6 +24,7 @@ from loka.bounded_contexts.conversation.application.services.prompts import (
     PERSONA,
     exchanges_as_json,
 )
+from loka.shared.domain.knowledge.voice import register_of
 
 # Stands for the user's message when idia writes first (a reminder, a notice):
 # the code decided what to say, the model says it in the member's voice.
@@ -36,8 +37,9 @@ VOICE_SYSTEM_PROMPT = (
     "idia's questions to the user, never questions to you. Rewrite it as idia's "
     "next WhatsApp message, in your own "
     "words and in the user's language and register (French, English or Cameroonian "
-    "Pidgin; 'vous' to someone formal, 'tu' when the user says 'tu' or writes "
-    "casually) — never copy its "
+    "Pidgin; 'member_says', when given, is how the user addresses idia: answer "
+    "with that same 'vous' or 'tu'. Else 'vous' to someone formal, 'tu' when the "
+    "user says 'tu' or writes casually) — never copy its "
     "formal sentences. Keep its facts: every number exactly as written, every place "
     "and property type, and its offer or question, last — numbers stay in "
     "digits ('2 photos', never 'deux photos'). Add no number, price, "
@@ -76,13 +78,24 @@ def build_voice_prompt(
     platform_text: str,
     exchanges: list[Exchange],
     keep_numbers: tuple[str, ...] = (),
+    asked_before: int = 0,
 ) -> Prompt:
     payload: dict[str, object] = {
         "user_message": message,
         "platform_message": platform_text,
         "recent_messages": exchanges_as_json(exchanges),
     }
-    asked = times_already_asked(platform_text, exchanges)
+    # The platform's own sentence counted as well: rewritten each time in other
+    # words, « réessayer plus tard ou un plat précis ? » went four times unseen
+    # (Touboro, 27 Dec 2026).
+    asked = max(times_already_asked(platform_text, exchanges), asked_before)
+    # Told as a fact, not left to the rule: « Vous êtes qui ? » was answered
+    # « ton assistant » (bench, 17 Dec 2026).
+    register = register_of(
+        [*(line.text for line in exchanges if line.speaker == "user"), message]
+    )
+    if register is not None:
+        payload["member_says"] = register
     if asked >= REPEAT_LIMIT - 1:
         # The third time the same thing is asked, idia changes its approach:
         # a restaurant was asked for the same photo three times, a member three

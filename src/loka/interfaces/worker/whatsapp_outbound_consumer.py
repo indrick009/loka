@@ -18,6 +18,8 @@ Two rules the rest of the system relies on:
 
 from __future__ import annotations
 
+import hashlib
+import re
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -27,6 +29,10 @@ from typing import Any
 from redis.asyncio import Redis
 
 from loka.bounded_contexts.conversation.application.ports import Exchange
+from loka.bounded_contexts.conversation.application.services.conversation_voice import (
+    REPEAT_LIMIT,
+    parrots,
+)
 from loka.bounded_contexts.conversation.domain.value_objects.rich_reply import RichReply
 from loka.bounded_contexts.conversation.infrastructure.adapters.redis_holds import (
     RedisConversationHolds,
@@ -307,9 +313,26 @@ class WhatsAppOutboundConsumer(ConsumerBase):
             stuck = await self._guard.check(text, metadata, session_id)
             if stuck is not None and stuck[0] == REPEATED and not rescued_lately(stuck[1]):
                 # Once, the user hears something else and may go on; a hold
-                # only if it goes round again.
+                # only if it goes round again. The same true answer, said in a
+                # new way that offers a way out (« personne pour l'instant »
+                # read « on tourne en rond, dis-le autrement », 15 Dec 2026);
+                # the stock sentence only when the rewrite fails.
                 journal("rescued", recipient, withheld=text)
-                text = rescue_text(_optional_str(metadata, "language"))
+                last_words = next(
+                    (line.text for line in reversed(stuck[1]) if line.speaker == "user"), ""
+                )
+                restated = await self._in_user_voice(
+                    text,
+                    answering=answering or last_words,
+                    session_id=session_id,
+                    user_id=_optional_uuid(body.get("actor_id")),
+                    asked_before=REPEAT_LIMIT - 1,
+                )
+                text = (
+                    restated
+                    if restated != text and not parrots(restated, stuck[1])
+                    else rescue_text(_optional_str(metadata, "language"))
+                )
             elif stuck is not None:
                 await self._hold(body, metadata, session_id, recipient, text, stuck)
                 return
@@ -420,6 +443,7 @@ class WhatsAppOutboundConsumer(ConsumerBase):
         answering: str,
         session_id: uuid.UUID,
         user_id: uuid.UUID | None,
+        asked_before: int | None = None,
     ) -> str:
         """The platform's sentence in the user's register, or as it is.
 
@@ -437,12 +461,28 @@ class WhatsAppOutboundConsumer(ConsumerBase):
                     message=answering,
                     platform_text=text,
                     now=datetime.now(UTC),
+                    asked_before=(
+                        asked_before
+                        if asked_before is not None
+                        else await self._asked_before(session_id, text)
+                    ),
                 )
         except Exception as exc:  # the stock sentence still goes out
             _logger.warning(
                 "outbound_voice_failed", session_id=str(session_id), error=type(exc).__name__
             )
             return text
+
+    async def _asked_before(self, session_id: uuid.UUID, text: str) -> int:
+        """How many times this platform sentence went to this thread lately."""
+        same = re.sub(r"\d[\d\s.]*", "#", text.casefold()).strip()
+        key = f"voice:asked:{session_id}:{hashlib.sha1(same.encode()).hexdigest()[:16]}"
+        try:
+            count = int(await self._redis.incr(key))
+            await self._redis.expire(key, 6 * 3600)
+        except Exception:  # Redis down: counted from the thread alone
+            return 0
+        return count - 1
 
     async def _record_sent(
         self, *, event_id: Any, session_id: uuid.UUID | None, recipient: str, text: str

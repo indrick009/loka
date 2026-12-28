@@ -104,6 +104,11 @@ class AISettings(BaseModel):
     # credit, and alert ``ALERT_PHONE`` before the backup runs dry. Empty: no watch.
     openrouter_watch_key: SecretStr = SecretStr("")
     openrouter_min_credit_usd: float = 1.0
+    # Voice notes written out by Whisper (Groq), then read as text (decision of
+    # 28 Dec 2026). Empty key: idia asks the member to write instead.
+    transcribe_base_url: str = "https://api.groq.com/openai/v1"
+    transcribe_api_key: SecretStr = SecretStr("")
+    transcribe_model: str = "whisper-large-v3-turbo"
     # The tenant search led by the Pydantic AI agent (docs/pydantic-ai-prototype.md).
     # Off: the classifier and the form lead it, as before.
     agent_enabled: bool = False

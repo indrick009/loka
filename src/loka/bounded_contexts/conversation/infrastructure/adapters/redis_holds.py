@@ -43,8 +43,11 @@ class Hold:
     pending_message_id: str | None = None
     # « I-7F3A2C »: what the alert names, and what the admin answers with a note.
     incident: str = ""
-    # The admin's instruction for the fix, sent on WhatsApp as « I-7F3A2C … ».
+    # The admin's instruction for the fix, sent on WhatsApp as « I-7F3A2C note … ».
     note: str = ""
+    # A person answers the member by hand (« I-7F3A2C texte »): no expiry, the
+    # member's messages are forwarded to the team until « I-7F3A2C fin ».
+    manual: bool = False
 
 
 class RedisConversationHolds:
@@ -78,6 +81,11 @@ class RedisConversationHolds:
             _logger.warning("holds_unavailable", error=type(exc).__name__)
             return None
         return await self.get(str(session_id)) if session_id else None
+
+    async def take(self, hold: Hold) -> Hold:
+        taken = Hold(**{**asdict(hold), "manual": True})
+        await self.put(taken)
+        return taken
 
     async def add_note(self, hold: Hold, note: str) -> None:
         joined = f"{hold.note}\n{note}".strip()

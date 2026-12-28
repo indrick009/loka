@@ -61,6 +61,7 @@ class VoicePlatformReplyUseCase:
         message: str,
         platform_text: str,
         now: datetime,
+        asked_before: int = 0,
     ) -> str:
         """The sentence to send: the rewrite when it holds, else the original."""
         exchanges = await self._exchanges.recent(session_id)
@@ -68,7 +69,8 @@ class VoicePlatformReplyUseCase:
         await self._uow.commit()
         already_said = (message, *(line.text for line in exchanges))
         prompt = build_voice_prompt(
-            message=message, platform_text=platform_text, exchanges=exchanges
+            message=message, platform_text=platform_text, exchanges=exchanges,
+            asked_before=asked_before,
         )
         rewritten = await self._write(prompt, session_id=session_id, user_id=user_id, now=now)
         if rewritten is not None and not keeps_the_facts(
@@ -82,6 +84,7 @@ class VoicePlatformReplyUseCase:
                 platform_text=platform_text,
                 exchanges=exchanges,
                 keep_numbers=numbers_in(platform_text),
+                asked_before=asked_before,
             )
             rewritten = await self._write(
                 prompt, session_id=session_id, user_id=user_id, now=now

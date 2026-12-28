@@ -51,8 +51,13 @@ async def _owner_wrote_since(session: AsyncSession, owner: object, since: dateti
     """Whether the owner sent idia anything after ``since``."""
     wrote = await session.scalar(
         text(
-            "select exists(select 1 from inbound_messages "
-            "where sender_user_id = :u and received_at > :t)"
+            "select exists(select 1 from inbound_messages i "
+            "where i.sender_user_id = :u and i.received_at > :t "
+            # An answering machine says the same long thing every time: not
+            # the owner showing interest (see ``closing_desk``).
+            "and not exists(select 1 from inbound_messages j "
+            "where j.sender_user_id = :u and j.id <> i.id and j.text = i.text "
+            "and length(i.text) >= 30))"
         ),
         {"u": owner, "t": since},
     )

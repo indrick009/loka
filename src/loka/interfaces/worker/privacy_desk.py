@@ -144,7 +144,11 @@ class PrivacyDesk:
             # Arrived through a referral link: who brought them, and the
             # prefilled message alone needs nothing more than the welcome.
             invited = await referral_desk.welcome_referee(uow, session, text, now=now)
-            alone = privacy.is_bare_greeting(text) or (invited and only_invitation(text))
+            alone = (
+                privacy.is_bare_greeting(text)
+                or privacy.asks_about_idia(text)
+                or (invited and only_invitation(text))
+            )
             if alone:
                 await inbound.mark_processed(message_id)
             await uow.commit()

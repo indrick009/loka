@@ -86,7 +86,10 @@ _RULES = (
     "Ne dis jamais que tu relances ou cherches si aucun outil ne l'a fait. S'il accepte "
     "d'élargir, élargis vraiment (set_looking PAYS ou PEU_IMPORTE, add_wishes pour "
     "l'âge) puis next_person ; « les deux » = la ville et l'âge, élargis les deux sans "
-    "redemander ; s'il ne dit pas quoi, demande-lui une seule fois : la ville ou l'âge ?\n"
+    "redemander ; s'il ne dit pas quoi, demande-lui une seule fois : la ville ou l'âge ? "
+    "Un « oui » à une question à choix (« X ou Y ? ») n'appelle pas la même question : "
+    "prends l'option la plus large que tu proposais et agis (Nathalie a répondu « Oui » "
+    "à « au Cameroun ou peu importe où ? » et l'a relue, 28 déc. 2026).\n"
 )
 
 
