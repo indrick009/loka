@@ -114,6 +114,12 @@ class ComplaintDesk:
                     await self._set_pending(session_id, report, _ASKING)
                     self._say(uow, session, complaints.ask_details(session.language), now)
             else:
+                if pending:
+                    # He moved on to something else: the complaint stops here,
+                    # and his next photo goes where he means it. Bérenger's two
+                    # new profile photos went into a complaint he had left
+                    # (journal of 28 Dec 2026, 08:05 and 08:15).
+                    await self._close(session_id)
                 return False
             await inbound.mark_processed(message_id)
             await uow.commit()
@@ -243,6 +249,12 @@ class ComplaintDesk:
             return {str(k): str(v) for k, v in raw.items()}
         except RedisError:
             return {}
+
+    async def _close(self, session_id: uuid.UUID) -> None:
+        try:
+            await self._redis.delete(_PENDING.format(session_id))
+        except RedisError as exc:
+            _logger.warning("complaint_pending_unavailable", error=type(exc).__name__)
 
     async def _set_pending(
         self, session_id: uuid.UUID, report: ComplaintReportRow, state: str

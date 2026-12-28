@@ -5,7 +5,9 @@ The model lanes set the session's language from each reply. The desks
 answered in the language of the previous turn: « je veux faire une
 réclamation » after « hi, I'm looking for a room » got its reply in English
 (test of 22 Nov 2026). A message that says nothing either way — « 5 »,
-« OUI » — keeps the conversation's language.
+« OUI » — keeps the conversation's language. « a » and « an » are French too
+(« il n'y en a plus a Douala ? »): counted as English, they made idia answer a
+French speaker in English (journal of 28 Dec 2026, 04:20).
 """
 
 from __future__ import annotations
@@ -20,12 +22,13 @@ _FRENCH = frozenset(
         "la", "les", "des", "une", "un", "du", "au", "aux", "et", "est", "pas",
         "veux", "voudrais", "faire", "supprimer", "donnees", "reclamation",
         "confidentialite", "bonjour", "salut", "merci", "svp", "stp", "plainte",
-        "cherche", "aide"
+        "cherche", "aide", "il", "y", "en", "plus", "pour", "dans", "avec", "que",
+        "qui", "ce", "ca", "oui", "non", "reste", "ne", "sur", "quoi", "comment",
     ]
 )
 _ENGLISH = frozenset(
     [
-        "i", "my", "me", "the", "a", "an", "and", "is", "not", "want", "would",
+        "i", "my", "me", "the", "and", "is", "not", "want", "would",
         "like", "delete", "data", "privacy", "policy", "complaint", "report",
         "hello", "hi", "thanks", "thank", "please", "looking", "help"
     ]
