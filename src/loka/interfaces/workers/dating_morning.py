@@ -24,7 +24,9 @@ from loka.bounded_contexts.conversation.infrastructure.messaging_composition imp
     CONVERSATION_SESSION_REPOSITORY,
 )
 from loka.bounded_contexts.dating.application.results import Proposed
+from loka.bounded_contexts.dating.conversation.keys import PROPOSED_KEY
 from loka.bounded_contexts.dating.conversation.ranking import proposing
+from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
 from loka.bounded_contexts.dating.presentation import notices
 from loka.bounded_contexts.food.domain.menu import DOUALA
@@ -46,6 +48,18 @@ _KEY = "dating:morning:{day}:{profile}"
 _KEEP_SECONDS = 2 * 86400
 SHOWN_PER_MORNING = 3
 _SHOWN = "dating:morning:{day}:shown"
+
+
+async def _owes_a_yes(
+    store: SqlAlchemyDatingStore, desk: ConversationDesk, member: Profile
+) -> bool:
+    """Someone who said yes is in front of the member, unanswered: the nudges
+    remind him; a morning profile would take that person's place (Milly would
+    have seen Donald a third time, 28 Dec 2026)."""
+    shown = await desk.shown(member.user_id, PROPOSED_KEY)
+    if not shown or str(shown) in await store.answered(member.profile_id):
+        return False
+    return bool(await store.likes(uuid.UUID(str(shown)), member.profile_id))
 
 
 async def propose_once(
@@ -74,6 +88,8 @@ async def propose_once(
             ):
                 continue
             if await desk.busy(member.user_id, now=now):
+                continue
+            if await _owes_a_yes(store, desk, member):
                 continue
             # The matchmaker chooses, as in the conversation (``Matchmaking``).
             spare = frozenset(
