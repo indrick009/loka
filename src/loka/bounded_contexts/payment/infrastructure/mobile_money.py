@@ -24,7 +24,10 @@ class MobileMoneyPayments:
     ) -> str | None:
         try:
             initiation = await self._gateway.initiate(
-                payment_id=f"booking:{reservation_id}",
+                # Letters, digits and dashes only: Fapshi answered « Invalid
+                # externalId » to « booking:<uuid> », so no unlock could ever be
+                # paid (first attempt, 28 Dec 2026, 20:31).
+                payment_id=f"booking-{reservation_id.hex}",
                 amount_xaf=amount_xaf,
                 payer_phone=payer_phone,
                 message=label,
