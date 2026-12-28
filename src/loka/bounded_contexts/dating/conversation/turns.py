@@ -355,6 +355,18 @@ class DatingTurns:
 
     async def _register(self, turn: PlugTurn, desk: PlugDesk, user: uuid.UUID) -> TurnOutcome:
         known, lang = turn.known, turn.language
+        before_age = turn.session.context.get("age")
+        read_age = turn.facts.get("age")
+        if (
+            turn.open_field == "ages"
+            and isinstance(before_age, int)
+            and isinstance(read_age, int)
+            and "ages" not in turn.facts
+        ):
+            # Asked the age sought, « entre 25 ans et 35 ans » was read as his own
+            # age: Patrick went from 29 to 25 and was asked the range again until
+            # held (journal of 28 Dec 2026, 10:09). An age said there is sought.
+            known = {**known, "age": before_age, "ages": {"min": read_age, "max": None}}
         unasked = {name for name in ASKED_ONLY if name in turn.facts and turn.open_field != name}
         if unasked:
             # Only answers to their own questions: observed live, « je cherche une
