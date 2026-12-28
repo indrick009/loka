@@ -25,7 +25,10 @@ _FR = {
         "Pas de nouvelle personne pour l'instant. Je te préviens dès que quelqu'un qui te "
         "correspond s'inscrit."
     ),
-    "trait": "Avant de transmettre ton oui : {topic}",
+    "trait": (
+        "Avant de transmettre ton oui, voici ce que {name} préfère : {topic}. "
+        "Tu veux toujours continuer ?"
+    ),
     "yes": "C'est noté, je présente ton profil à {name}. Je te préviens si c'est réciproque.",
     "stopped": (
         "D'après ce que {name} recherche, ça ne collerait pas. Je te présente quelqu'un "
@@ -38,7 +41,10 @@ _FR = {
 _EN = {
     "proposed": "Someone for you: {name}. Would you like to meet? Reply YES or NO.",
     "nobody": "Nobody new for now. I will let you know as soon as someone who fits you joins.",
-    "trait": "Before I pass on your yes: {topic}",
+    "trait": (
+        "Before I pass on your yes, here is what {name} prefers: {topic}. "
+        "Do you still want to go on?"
+    ),
     "yes": "Noted, I am showing your profile to {name}. I will tell you if it is mutual.",
     "stopped": (
         "From what {name} is looking for, it would not fit. I will show you someone else soon."
@@ -58,7 +64,7 @@ def sentence(result: object, language: str, *, pending: str | None = None) -> st
     if isinstance(result, NobodyLeft):
         return words["nobody"]
     if isinstance(result, AskTrait):
-        return words["trait"].format(topic=result.topic)
+        return words["trait"].format(name=result.person.first_name, topic=result.topic)
     if isinstance(result, YesNoted):
         return words["yes"].format(name=result.person.first_name)
     if isinstance(result, YesStopped):

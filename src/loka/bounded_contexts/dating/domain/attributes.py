@@ -78,6 +78,43 @@ def missing_fact(wishes: tuple[Wish, ...], traits: Mapping[str, str]) -> str | N
     return None
 
 
+_LABEL = {
+    "religion": "la religion",
+    "enfants": "les enfants déjà là",
+    "veut_enfants": "les enfants à venir",
+    "tabac": "le tabac",
+    "alcool": "l'alcool",
+    "taille": "la taille",
+}
+
+
+def missing_wishes(wishes: tuple[Wish, ...], traits: Mapping[str, str]) -> list[Wish]:
+    """Every firm askable wish ``traits`` neither answers nor was already shown.
+    A mere preference (« plutôt grand ») lets the yes go on untold."""
+    found: dict[str, Wish] = {}
+    for wish in wishes:
+        if (
+            wish.strength == MUST
+            and wish.key in ASKABLE
+            and wish.key not in found
+            and not traits.get(wish.key)
+            and f"{ASKED_PREFIX}{wish.key}" not in traits
+        ):
+            found[wish.key] = wish
+    return list(found.values())
+
+
+def preference_of(wish: Wish) -> str:
+    """The wish as a fact for the voice, never asked as a question: « tu bois de
+    l'alcool ? » stopped members, who heard a judgement (owner, 28 Dec 2026)."""
+    label = _LABEL.get(wish.key, wish.key)
+    if wish.low is not None or wish.high is not None:
+        bounds = " et ".join(str(v) for v in (wish.low, wish.high) if v is not None)
+        return f"{label} : préfère entre {bounds}" if wish.wants else f"{label} : évite {bounds}"
+    words = ", ".join(f"« {value} »" for value in wish.values) or "?"
+    return f"{label} : préfère {words}" if wish.wants else f"{label} : préfère éviter {words}"
+
+
 # How much one satisfied or contradicted preference moves the ranking, next
 # to word affinity (rarely above 0.3) and the age weight (0.5).
 PREFER_WEIGHT = 0.3

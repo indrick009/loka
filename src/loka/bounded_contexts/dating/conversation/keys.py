@@ -17,6 +17,8 @@ PENDING_RELAY = "_relay"
 BACK_KEY = DATING.question_key("back")
 # A plain fact about the member another's wish needs (see ``attributes``).
 TRAIT_KEY = DATING.question_key("trait")
+# What the other prefers, told before a yes goes on, as the model reads it.
+TRAIT_TOPIC = "_trait_topic"
 ASKED_TRAIT = "_trait"
 # Whose yes waits on that answer: the person the member said yes to.
 FOR_KEY = "_trait_for"

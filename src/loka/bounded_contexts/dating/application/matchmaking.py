@@ -25,11 +25,11 @@ from loka.bounded_contexts.dating.application.results import (
     YesStopped,
 )
 from loka.bounded_contexts.dating.domain.attributes import (
-    ASKABLE,
     ASKED_PREFIX,
     BASE_KEYS,
     fit,
-    missing_fact,
+    missing_wishes,
+    preference_of,
 )
 from loka.bounded_contexts.dating.domain.judge import SHORTLIST, MatchJudge
 from loka.bounded_contexts.dating.domain.matching import (
@@ -207,26 +207,34 @@ class Matchmaking:
             from_profile=member.profile_id, to_profile=other.profile_id,
             liked=True, score=score, now=now,
         )
-        key = missing_fact(other.all_wishes(), member.all_traits())
-        if key is not None:
-            marked = {**member.traits, f"{ASKED_PREFIX}{key}": "1"}
+        wishes = missing_wishes(other.all_wishes(), member.all_traits())
+        if wishes:
+            # What ``other`` prefers is told, once, with « tu veux continuer ? »:
+            # one step, never a run of questions (owner, 28 Dec 2026).
+            marked = {**member.traits, **{f"{ASKED_PREFIX}{w.key}": "1" for w in wishes}}
             await self._store.update_attributes(member.user_id, marked, member.wishes)
-            return Outcome(AskTrait(other, key, ASKABLE[key]), replace(member, traits=marked))
+            return Outcome(
+                AskTrait(
+                    other,
+                    ",".join(w.key for w in wishes),
+                    " ; ".join(preference_of(w) for w in wishes),
+                ),
+                replace(member, traits=marked),
+            )
         return await self._yes_goes_on(member, other, score=score, now=now)
 
     async def answer_trait(
-        self, member: Profile, other: Profile, *, trait: str, value: str, score: float,
+        self, member: Profile, other: Profile, *, continues: bool, score: float,
         now: datetime,
     ) -> Outcome:
-        """The member's answer to ``AskTrait``, kept, then the yes goes on."""
-        traits = {**member.traits, trait: value}
-        key = missing_fact(other.all_wishes(), {**member.all_traits(), trait: value})
-        if key is not None:
-            marked = {**traits, f"{ASKED_PREFIX}{key}": "1"}
-            await self._store.update_attributes(member.user_id, marked, member.wishes)
-            return Outcome(AskTrait(other, key, ASKABLE[key]), replace(member, traits=marked))
-        await self._store.update_attributes(member.user_id, traits, member.wishes)
-        return await self._yes_goes_on(replace(member, traits=traits), other, score=score, now=now)
+        """Told what ``other`` prefers: the yes goes on, or it stops there."""
+        if not continues:
+            await self._store.answer(
+                from_profile=member.profile_id, to_profile=other.profile_id,
+                liked=False, score=score, now=now,
+            )
+            return Outcome(YesStopped(other), member)
+        return await self._yes_goes_on(member, other, score=score, now=now)
 
     async def _yes_goes_on(
         self, member: Profile, other: Profile, *, score: float, now: datetime

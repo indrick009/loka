@@ -34,8 +34,9 @@ from loka.bounded_contexts.dating.conversation.keys import (
     LIKE_KEY,
     PROPOSED_KEY,
     TRAIT_KEY,
+    TRAIT_TOPIC,
 )
-from loka.bounded_contexts.dating.domain.attributes import ASKABLE, MUST, Wish
+from loka.bounded_contexts.dating.domain.attributes import MUST, Wish
 from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent, DatingSituation
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.domain.store import DatingStore
@@ -160,8 +161,8 @@ class DatingConductor:
     async def answer_trait(
         self, turn: PlugTurn, desk: PlugDesk, member: Profile
     ) -> TurnOutcome | None:
-        """The answer to the question asked before a yes goes on (« tu fumes ? »);
-        ``None`` when the message is something else, for the agent to read."""
+        """A plain yes or no to « tu veux toujours continuer ? », asked before a
+        yes goes on; ``None`` when the message is something else, for the agent."""
         key = turn.session.context.get(ASKED_TRAIT)
         raw = turn.session.context.get(FOR_KEY)
         text = " ".join((turn.text or "").split())
@@ -170,11 +171,15 @@ class DatingConductor:
         if NEXT.search(fold(text)) or fold(text).strip(" .!") in _COMMANDS:
             # « rencontre » was recorded as a height (check of 2 Dec 2026).
             return None
+        # A question of the old kind (« tu bois de l'alcool ? », before 28 Dec
+        # 2026) still open: its « non » is a fact, not a stop — the yes goes on.
+        old = TRAIT_TOPIC not in turn.session.context
+        answer = True if old and len(text) <= 80 else read_answer(turn)
         other = await self._turns._store.profile(uuid.UUID(raw))
-        if other is None or len(text) > 80:
+        if other is None or answer is None:
             return None
         actions = TurnActions(self._turns, turn, desk, member, None)
-        await actions.answer_trait(key, text, other)
+        await actions.answer_trait(answer, other)
         result = actions.result
         if actions.outcome is not None:
             return actions.outcome
@@ -281,8 +286,8 @@ def _asked(turn: PlugTurn) -> str | None:
     """The question asked before the member's yes goes on, if one waits."""
     if turn.session.context.get("next_question") != TRAIT_KEY:
         return None
-    key = turn.session.context.get(ASKED_TRAIT)
-    return ASKABLE.get(key) if isinstance(key, str) else None
+    topic = turn.session.context.get(TRAIT_TOPIC)
+    return topic if isinstance(topic, str) else None
 
 
 def _profile(member: Profile) -> str:

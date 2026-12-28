@@ -42,6 +42,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
     PROPOSED_AT,
     PROPOSED_KEY,
     TRAIT_KEY,
+    TRAIT_TOPIC,
 )
 from loka.bounded_contexts.dating.conversation.shown import remember_shown, shown_before
 from loka.bounded_contexts.dating.domain.matching import wishes_fit
@@ -159,13 +160,13 @@ class TurnActions:
         self.result = outcome.result
         return await self._after_yes(outcome.result, other)
 
-    async def answer_trait(self, trait: str, value: str, other: Profile) -> dict[str, Any]:
-        """The member's answer to the question asked before their yes goes on;
-        reports what follows, as a tool does."""
+    async def answer_trait(self, continues: bool, other: Profile) -> dict[str, Any]:
+        """Told what ``other`` prefers, the member goes on or stops; reports what
+        follows, as a tool does."""
         raw = self._turn.session.context.get("_score")
         score = float(raw) if isinstance(raw, int | float) else 0.0
         outcome = await self._mm.answer_trait(
-            self.member, other, trait=trait, value=value, score=score, now=self._turn.now
+            self.member, other, continues=continues, score=score, now=self._turn.now
         )
         self.member = outcome.member or self.member
         self.pending = Pending()
@@ -173,28 +174,45 @@ class TurnActions:
         self.result = outcome.result
         return await self._after_yes(outcome.result, other)
 
-    async def answer_question(self, value: str) -> dict[str, Any]:
-        """His answer to the question asked before his yes goes on."""
+    async def answer_question(self, continues: bool, member_words: str) -> dict[str, Any]:
+        """His answer to « tu veux toujours continuer ? », asked before his yes
+        goes on."""
         context = self._turn.session.context
         key, raw = context.get(ASKED_TRAIT), context.get(FOR_KEY)
         if context.get("next_question") != TRAIT_KEY or not isinstance(key, str):
             return self._refuse("answer_question", "aucune question n'est posée")
+        if not self._said(member_words):
+            return self._refuse(
+                "answer_question", "member_words doit être recopié mot pour mot de son message"
+            )
         other = await self._turns._store.profile(uuid.UUID(str(raw))) if raw else None
-        if other is None or not value.strip():
-            return self._refuse("answer_question", "réponse vide ou personne introuvable")
-        return await self.answer_trait(key, value.strip()[:80], other)
+        if other is None:
+            return self._refuse("answer_question", "personne introuvable")
+        if TRAIT_TOPIC not in context:
+            # Asked the old way (« tu fumes ? », before 28 Dec 2026): any answer
+            # lets the yes go on, a « non » there is a fact, not a stop.
+            continues = True
+        return await self.answer_trait(continues, other)
 
     async def _after_yes(self, result: object, other: Profile) -> dict[str, Any]:
         if isinstance(result, AskTrait):
             self.pending = Pending(
                 FlowStep.COLLECT_CHOICE,
                 TRAIT_KEY,
-                {ASKED_TRAIT: result.trait, FOR_KEY: str(other.profile_id)},
+                {
+                    ASKED_TRAIT: result.trait,
+                    FOR_KEY: str(other.profile_id),
+                    TRAIT_TOPIC: f"{other.first_name} préfère : {result.topic} ; "
+                    "tu veux toujours continuer ?",
+                },
             )
             return self._report(
                 "answer_proposal",
                 f"oui à {other.first_name} noté",
-                f"avant de transmettre son oui, pose-lui cette question : {result.topic}",
+                f"avant de transmettre son oui, dis-lui avec tact ce que {other.first_name} "
+                f"préfère ({result.topic}) — une préférence, jamais un jugement ni une "
+                "question sur lui (l'alcool : sans excès) — puis demande s'il veut "
+                "toujours continuer",
             )
         if isinstance(result, YesStopped):
             return self._report(

@@ -42,9 +42,11 @@ _RULES = (
     "(« je veux une belle femme ») n'est ni un oui ni un non. reason = pourquoi, s'il "
     "le dit, en quelques mots ; sinon null (« elle ne me plaît pas », une demande ou "
     "une question ne sont pas des raisons).\n"
-    "- answer_question : il répond à la question posée avant de transmettre son oui "
-    "(« Question posée » dans la situation) ; value = sa réponse, en ses mots. Un autre "
-    "sujet (« rencontre », une question) n'est pas une réponse : réponds-y et redemande.\n"
+    "- answer_question : après un oui, tu lui as dit ce que l'autre préfère et demandé "
+    "s'il veut toujours continuer (« Question posée » dans la situation) ; continues = "
+    "true s'il continue, false s'il arrête ; member_words = ses mots exacts qui le "
+    "disent. Un autre sujet (« rencontre », une question) n'est pas une réponse : "
+    "réponds-y et redemande.\n"
     "- give_reason : il explique pourquoi il a dit non à la dernière personne refusée ; "
     "un mot court juste après un non (« le physique ») est la raison de ce non-là.\n"
     "- next_person : il veut voir quelqu'un et personne n'attend sa réponse, ou après "
@@ -181,10 +183,12 @@ def _register(agent: Agent[_Deps, str]) -> None:
             return await ctx.deps.actions.answer_proposal(liked, member_words, reason)
 
     @agent.tool
-    async def answer_question(ctx: RunContext[_Deps], value: str) -> dict[str, Any]:
-        """His answer to the question asked before his yes goes on, in his words."""
+    async def answer_question(
+        ctx: RunContext[_Deps], continues: bool, member_words: str
+    ) -> dict[str, Any]:
+        """Whether he still goes on, told what the other prefers; his exact words."""
         async with ctx.deps.lock:
-            return await ctx.deps.actions.answer_question(value)
+            return await ctx.deps.actions.answer_question(continues, member_words)
 
     @agent.tool
     async def give_reason(ctx: RunContext[_Deps], reason: str) -> dict[str, Any]:
