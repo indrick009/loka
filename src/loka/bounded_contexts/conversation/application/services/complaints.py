@@ -52,8 +52,13 @@ def report_hint(language: str | None) -> str:
     )
 
 
+# « Rien à signaler ? » asks for news, it reports nothing: Bérenger, waiting
+# for four yeses, was told his complaint was filed (28 Dec 2026, 15:43).
+_NEWS = re.compile(r"\b(?:rien|quelque chose|qqch|du nouveau) (?:de nouveau )?a signaler\b")
+
+
 def is_complaint(text: str) -> bool:
-    folded = fold(text)
+    folded = _NEWS.sub(" ", fold(text))
     return bool(_COMPLAINT.search(folded)) and not _FOUND.search(folded)
 
 
