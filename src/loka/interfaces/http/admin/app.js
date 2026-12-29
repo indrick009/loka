@@ -49,7 +49,7 @@ $("enter").onclick = async () => {
 $("logout").onclick = async () => { await api("logout", {}).catch(() => {}); showLogin(); };
 
 // --- tabs ----------------------------------------------------------------
-const loaders = { overview: loadOverview, holds: async () => { closeThread(); await loadHolds(); }, payments: loadPayments, services: loadServices };
+const loaders = { overview: loadOverview, holds: async () => { closeThread(); await loadHolds(); }, payments: loadPayments, services: loadServices, blocked: loadBlocked };
 function open(tab) {
   for (const b of document.querySelectorAll("nav button")) b.classList.toggle("on", b.dataset.tab === tab);
   for (const name of Object.keys(loaders)) $(name).classList.toggle("hidden", name !== tab);
@@ -188,6 +188,30 @@ async function loadServices() {
         await api("service", { key: s.key, active: !s.active }); loadServices();
       } }, s.active ? "Éteindre" : "Allumer"))));
   $("services").replaceChildren(el("div", { class: "card" }, el("h3", {}, "Services"), el("table", { class: "stack" }, body)));
+}
+
+// --- blocked -------------------------------------------------------------
+async function loadBlocked() {
+  const rows = await api("blocked");
+  const act = async (path, body) => {
+    try { toast((await api(path, body)).message); await loadBlocked(); } catch (e) { toast(e.message); }
+  };
+  const phone = el("input", { placeholder: "Numéro : 6XX XX XX XX" });
+  const reason = el("input", { placeholder: "Raison" });
+  const body = el("tbody");
+  for (const b of rows)
+    body.append(el("tr", {}, el("td", {}, el("b", {}, b.name || "Sans nom"), el("br"), el("span", { class: "mute" }, b.phone)),
+      el("td", { "data-l": "Raison" }, b.reason || "–"), el("td", { class: "mute", "data-l": "Depuis" }, when(b.at)),
+      el("td", {}, el("button", { class: "act ghost", onclick: () => {
+        if (confirm("Débloquer " + b.phone + " ?")) act("unblock", { phone: b.phone });
+      } }, "Débloquer"))));
+  if (!rows.length) body.append(el("tr", {}, el("td", { class: "mute" }, "Personne n'est bloqué.")));
+  $("blocked").replaceChildren(
+    el("div", { class: "card" }, el("h3", {}, "Bloquer l'accès aux rencontres"), el("div", { class: "row" }, phone, reason,
+      el("button", { class: "act danger", onclick: () => {
+        if (phone.value.trim() && confirm("Bloquer " + phone.value + " ?")) act("block", { phone: phone.value, reason: reason.value });
+      } }, "Bloquer"))),
+    el("div", { class: "card" }, el("h3", {}, "Bloqués"), el("table", { class: "stack" }, body)));
 }
 
 // --- start ---------------------------------------------------------------

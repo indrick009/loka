@@ -124,6 +124,27 @@ async def payments(session: AsyncSession, redis: Redis) -> dict[str, Any]:
     }
 
 
+async def blocked(session: AsyncSession) -> list[dict[str, Any]]:
+    """Who the team keeps out of Rencontre, latest first."""
+    rows = await session.execute(
+        text(
+            "select u.phone_e164, u.display_name, p.first_name,"
+            " p.traits->>'_blocked_reason' as reason, p.traits->>'_blocked_at' as at"
+            " from dating_profiles p join users u on u.id = p.user_id"
+            " where p.status = 'BLOCKED' order by at desc nulls last"
+        )
+    )
+    return [
+        {
+            "phone": r.phone_e164,
+            "name": r.first_name or r.display_name,
+            "reason": r.reason,
+            "at": r.at,
+        }
+        for r in rows
+    ]
+
+
 async def ai_state(redis: Redis) -> dict[str, Any]:
     """« IA indisponible » since when, and what waits for it (``ai_health``)."""
     since = await redis.get(ai_health.DOWN_KEY)

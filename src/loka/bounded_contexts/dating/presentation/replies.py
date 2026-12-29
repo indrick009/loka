@@ -198,6 +198,19 @@ def withdrawn(language: str) -> str:
     )
 
 
+def blocked(language: str) -> str:
+    """To someone the team keeps out of Rencontre: the fact, and the rest open."""
+    if language == "en":
+        return (
+            "idia Dating is closed for this account. For anything else "
+            "(lodging, food, a lost document), I am here."
+        )
+    return (
+        "idia Rencontre est fermé pour ce compte. Pour le reste "
+        "(logement, repas, document perdu), je suis là."
+    )
+
+
 def photo_updated(language: str) -> str:
     return (
         "📸 Ta photo de profil est mise à jour."

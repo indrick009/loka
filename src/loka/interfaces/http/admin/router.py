@@ -202,6 +202,31 @@ async def service(body: Switch, _: Change, container: Box) -> dict[str, str]:
     return {"message": "ok"}
 
 
+class Block(BaseModel):
+    phone: str
+    reason: str = ""
+
+
+@router.get("/api/blocked")
+async def blocked(_: Admin, container: Box) -> list[dict[str, Any]]:
+    async with unit_of_work(container.database) as uow:
+        return await queries.blocked(uow.session)
+
+
+@router.post("/api/block")
+async def block(body: Block, _: Change, container: Box) -> dict[str, str]:
+    if not await actions.block(container.database, body.phone, body.reason.strip()):
+        raise HTTPException(404, "aucun membre à ce numéro")
+    return {"message": "Bloqué : plus d'accès aux rencontres."}
+
+
+@router.post("/api/unblock")
+async def unblock(body: Phone, _: Change, container: Box) -> dict[str, str]:
+    if not await actions.unblock(container.database, body.phone):
+        raise HTTPException(404, "ce numéro n'est pas bloqué")
+    return {"message": "Débloqué."}
+
+
 @router.get("/api/ai")
 async def ai(_: Admin, container: Box) -> dict[str, Any]:
     return await queries.ai_state(_redis(container))

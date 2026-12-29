@@ -227,6 +227,8 @@ class DatingTurns:
         user, lang = turn.session.user_id, turn.language
         if user is None or await self._store.refused_minor(user):
             return await self._close(turn, desk, exact.minor(lang), voiced=False)
+        if await self._store.blocked(user):
+            return await self._close(turn, desk, replies.blocked(lang))
         if _LEAVE.search(fold(turn.text or "")) and not fold(turn.text or "").startswith(
             "comment"
         ):

@@ -9,17 +9,22 @@ like ``cli/services on|off``. Nothing here writes to a member on its own.
 from __future__ import annotations
 
 import time
+import uuid
 from datetime import UTC, datetime
 
 import httpx
 from redis.asyncio import Redis
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
 from loka.bounded_contexts.payment.infrastructure.operator_switch import DOWN_KEY, waiting_key
 from loka.bounded_contexts.services.infrastructure.store import SqlAlchemyServicesStore
 from loka.interfaces.worker.team_desk import TeamDesk
 from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import Settings
+from loka.shared.infrastructure.conversation_log import journal
 from loka.shared.infrastructure.db.engine import Database
 
 OPERATORS = ("ORANGE", "MTN")
@@ -74,6 +79,38 @@ async def switch_service(database: Database, key: str, *, active: bool) -> bool:
             return False
         await store.save_service(found.activated() if active else found.deactivated())
         await uow.commit()
+    return True
+
+
+async def _user_of(session: AsyncSession, phone: str) -> uuid.UUID | None:
+    digits = "".join(c for c in phone if c.isdigit())
+    if len(digits) == 9:
+        digits = f"237{digits}"
+    found: uuid.UUID | None = await session.scalar(
+        text("select id from users where phone_e164 = :p"), {"p": f"+{digits}"}
+    )
+    return found
+
+
+async def block(database: Database, phone: str, reason: str) -> bool:
+    """Out of Rencontre until ``unblock``; False when the number is unknown."""
+    async with unit_of_work(database) as uow:
+        user = await _user_of(uow.session, phone)
+        if user is None:
+            return False
+        await SqlAlchemyDatingStore(uow.session).block(user, reason, now=datetime.now(UTC))
+        await uow.commit()
+    journal("dating_blocked", str(user), reason=reason)
+    return True
+
+
+async def unblock(database: Database, phone: str) -> bool:
+    async with unit_of_work(database) as uow:
+        user = await _user_of(uow.session, phone)
+        if user is None or not await SqlAlchemyDatingStore(uow.session).unblock(user):
+            return False
+        await uow.commit()
+    journal("dating_unblocked", str(user))
     return True
 
 

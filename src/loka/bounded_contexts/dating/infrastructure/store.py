@@ -20,6 +20,10 @@ from loka.bounded_contexts.dating.infrastructure.models import (
 
 ACTIVE = "ACTIVE"
 REFUSED_MINOR = "REFUSED_MINOR"
+# Kept out by the team from the dashboard (owner, 29 Dec 2026). A row like
+# ``REFUSED_MINOR``, with or without a profile; every query reads ``ACTIVE`` only.
+BLOCKED = "BLOCKED"
+_BLOCK_KEYS = ("_blocked_was", "_blocked_reason", "_blocked_at")
 # Contacts exchanged: out of the proposals, both ways, until the member says
 # it did not work out.
 IN_RELATION = "EN_RELATION"
@@ -137,6 +141,42 @@ class SqlAlchemyDatingStore:
                 )
             )
             await self._session.flush()
+
+    async def blocked(self, user_id: uuid.UUID) -> bool:
+        row = await self._row_of(user_id)
+        return row is not None and row.status == BLOCKED
+
+    async def block(self, user_id: uuid.UUID, reason: str, *, now: datetime) -> None:
+        """Out of Rencontre, the profile kept as it was; an open talk is closed."""
+        row = await self._row_of(user_id)
+        if row is not None and row.status == BLOCKED:
+            return
+        if row is None:
+            row = DatingProfileRow(id=uuid.uuid4(), user_id=user_id, status="", created_at=now)
+            self._session.add(row)
+        else:
+            talk = await self.open_talk_of(row.id)
+            if talk is not None:
+                talk.close()
+                await self.save_talk(talk)
+        was = (row.status, reason, now.isoformat(timespec="seconds"))
+        row.traits = {**(row.traits or {}), **dict(zip(_BLOCK_KEYS, was, strict=True))}
+        row.status = BLOCKED
+        await self._session.flush()
+
+    async def unblock(self, user_id: uuid.UUID) -> bool:
+        """Back as before; someone who had no profile may create one."""
+        row = await self._row_of(user_id)
+        if row is None or row.status != BLOCKED:
+            return False
+        was = row.traits.get("_blocked_was")
+        if was:
+            row.status = was
+            row.traits = {k: v for k, v in row.traits.items() if k not in _BLOCK_KEYS}
+        else:
+            await self._session.delete(row)
+        await self._session.flush()
+        return True
 
     async def named(self, user_id: uuid.UUID) -> Profile | None:
         """The profile whatever its status, for a name in a message."""

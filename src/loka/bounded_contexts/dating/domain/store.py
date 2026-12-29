@@ -20,6 +20,10 @@ class DatingStore(Protocol):
 
     async def refused_minor(self, user_id: uuid.UUID) -> bool: ...
 
+    async def blocked(self, user_id: uuid.UUID) -> bool:
+        """Kept out of Rencontre by the team, until it says otherwise."""
+        ...
+
     async def refuse_minor(self, user_id: uuid.UUID, *, now: datetime) -> None: ...
 
     async def named(self, user_id: uuid.UUID) -> Profile | None:
