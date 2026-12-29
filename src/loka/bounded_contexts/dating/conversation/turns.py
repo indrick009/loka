@@ -59,6 +59,7 @@ from loka.bounded_contexts.payment.application.unlock_contact import (
     NEEDS_NUMBER,
     OTHER_NUMBER,
     UnlockContact,
+    wants_to_pay,
 )
 from loka.bounded_contexts.payment.domain.contact_unlock import DATING as DATING_PURPOSE
 from loka.shared.infrastructure.conversation_log import journal
@@ -237,6 +238,17 @@ class DatingTurns:
         if member is None:
             return await self._register(turn, desk, user)
         question = turn.session.context.get("next_question")
+        unlocking = turn.session.context.get(MATCH_KEY)
+        if (
+            unlocking
+            and unlocking == turn.session.context.get(PROPOSED_KEY)
+            and not turn.fresh
+            and question is None
+            and wants_to_pay(turn.text)
+        ):
+            # The request is out: another number, or PAYER again. Only while
+            # this match is still the last person shown.
+            return await self._pay(turn, desk, member, uuid.UUID(str(unlocking)))
         if (
             question == TRAIT_KEY
             and not turn.fresh

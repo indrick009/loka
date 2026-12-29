@@ -41,6 +41,12 @@ class MobileMoney(Protocol):
 class UnlockStore(Protocol):
     async def save(self, unlock: ContactUnlock) -> None: ...
 
+    async def awaits(
+        self, payer_user_id: uuid.UUID, subject_id: uuid.UUID, purpose: str, payer_phone: str
+    ) -> bool:
+        """Whether this same request already waits on that phone."""
+        ...
+
 
 class OperatorSwitch(Protocol):
     """The operators the owner marked unavailable, and who waits for them."""
@@ -75,6 +81,18 @@ def payer_answer(text: str | None, own_phone: str) -> str | None:
     if folded.startswith(_YES):
         return own_phone if operator_of(own_phone) else NEEDS_NUMBER
     return None
+
+
+def wants_to_pay(text: str | None) -> bool:
+    """A number to charge, or PAYER: said once the request is out or has failed.
+
+    Donald sent another number after the request; the conversation's model, which
+    cannot charge anyone, promised it would be used (29 Dec 2026)."""
+    folded = (text or "").strip().casefold()
+    digits = re.sub(r"\D", "", folded)
+    return folded.startswith(("payer", "paye", "payé")) or (
+        len(digits) in (9, 12) and operator_of(digits) is not None
+    )
 
 
 class UnlockContact:
@@ -123,7 +141,11 @@ class UnlockContact:
         amount_xaf: int | None = None,
         label: str | None = None,
     ) -> bool:
-        """``amount_xaf`` and ``label`` for a purpose priced elsewhere (a service)."""
+        """``amount_xaf`` and ``label`` for a purpose priced elsewhere (a service).
+
+        The same request already waiting on that phone is not sent twice."""
+        if await self._store.awaits(payer_user_id, subject_id, purpose, payer_phone):
+            return True
         unlock_id = uuid.uuid4()
         amount = amount_xaf if amount_xaf is not None else fee_for(purpose)
         reference = await self._payments.request(

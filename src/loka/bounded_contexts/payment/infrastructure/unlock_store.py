@@ -75,6 +75,36 @@ class SqlAlchemyUnlockStore:
         )
         return [_unlock(row) for row in rows.scalars()]
 
+    async def awaits(
+        self, payer_user_id: uuid.UUID, subject_id: uuid.UUID, purpose: str, payer_phone: str
+    ) -> bool:
+        """Whether this same request already waits on that phone."""
+        found = await self._session.scalar(
+            select(ContactUnlockRow.id).where(
+                ContactUnlockRow.payer_user_id == payer_user_id,
+                ContactUnlockRow.subject_id == subject_id,
+                ContactUnlockRow.purpose == purpose,
+                ContactUnlockRow.payer_phone == payer_phone,
+                ContactUnlockRow.status == PENDING,
+            ).limit(1)
+        )
+        return found is not None
+
+    async def replaced(self, unlock: ContactUnlock) -> bool:
+        """Whether another request for the same thing waits or was paid: the
+        first number's failure is then no news for the member."""
+        found = await self._session.scalar(
+            select(ContactUnlockRow.id).where(
+                ContactUnlockRow.payer_user_id == unlock.payer_user_id,
+                ContactUnlockRow.subject_id == unlock.subject_id,
+                ContactUnlockRow.purpose == unlock.purpose,
+                ContactUnlockRow.id != unlock.unlock_id,
+                ContactUnlockRow.created_at > unlock.created_at,
+                ContactUnlockRow.status.in_((PENDING, PAID)),
+            ).limit(1)
+        )
+        return found is not None
+
     async def already_paid(
         self, payer_user_id: uuid.UUID, target_user_id: uuid.UUID, purpose: str
     ) -> bool:

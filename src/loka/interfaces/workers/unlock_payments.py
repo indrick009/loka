@@ -12,12 +12,18 @@ import uuid
 from datetime import UTC, datetime
 
 from loka.bounded_contexts.conversation.application.plugs.desk import ConversationDesk
+from loka.bounded_contexts.conversation.application.plugs.turn import Steer
+from loka.bounded_contexts.conversation.domain.entities.conversation_session import (
+    FlowName,
+    FlowStep,
+)
 from loka.bounded_contexts.conversation.domain.repositories.conversation_session_repository import (
     ConversationSessionRepository,
 )
 from loka.bounded_contexts.conversation.infrastructure.messaging_composition import (
     CONVERSATION_SESSION_REPOSITORY,
 )
+from loka.bounded_contexts.dating.conversation.keys import MATCH_KEY, UNLOCK_KEY
 from loka.bounded_contexts.dating.domain.talk import MESSAGES_PER_PACK, PHOTOS_PER_PACK
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
 from loka.bounded_contexts.payment.domain.contact_unlock import (
@@ -26,6 +32,7 @@ from loka.bounded_contexts.payment.domain.contact_unlock import (
     FAILED,
     PAID,
     SERVICE,
+    ContactUnlock,
 )
 from loka.bounded_contexts.payment.infrastructure.mobile_money import MobileMoneyPayments
 from loka.bounded_contexts.payment.infrastructure.unlock_store import SqlAlchemyUnlockStore
@@ -57,6 +64,15 @@ AFTER_MATCH = (
 )
 
 
+def _pay_again(unlock: ContactUnlock) -> Steer:
+    return Steer(
+        flow=FlowName.DATING_PROFILE,
+        step=FlowStep.COLLECT_CHOICE,
+        question_key=UNLOCK_KEY,
+        context={MATCH_KEY: str(unlock.subject_id)},
+    )
+
+
 async def _phone(sessions: ConversationSessionRepository, user_id: uuid.UUID) -> str | None:
     session = await sessions.latest_by_user(user_id)
     return session.phone.e164 if session else None
@@ -86,10 +102,16 @@ async def settle_once(database: Database, settings: Settings) -> None:
                     if told:
                         await desk.notify(unlock.payer_user_id, told, now=now)
                     continue
+                if await store.replaced(unlock):
+                    continue
                 await desk.notify(
                     unlock.payer_user_id,
-                    "Le paiement n'a pas abouti. Réponds PAYER pour réessayer.",
+                    "Le paiement n'a pas abouti. Réponds PAYER pour réessayer, ou envoie "
+                    "un autre numéro MTN ou Orange Money.",
                     now=now,
+                    # The answer must come back here: the question was closed
+                    # when the request went out (Donald, 29 Dec 2026).
+                    steer=_pay_again(unlock) if unlock.purpose == DATING else None,
                 )
                 continue
             if status != "SUCCEEDED":
