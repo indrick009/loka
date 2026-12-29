@@ -27,6 +27,7 @@ from loka.bounded_contexts.conversation.application.plugs.spec import DomainSpec
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import FlowName
 from loka.shared.domain.knowledge.how_idia_works import GUIDE_TEXT
 from loka.shared.domain.knowledge.voice import REGISTER
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.logging import get_logger
 
 _log = get_logger(__name__)
@@ -148,9 +149,14 @@ class FormAgent:
             language=language,
             known_place=known_place,
         )
-        result = await self._agent.run(
-            text, deps=deps, message_history=history, usage_limits=TURN_LIMITS
-        )
+        try:
+            result = await self._agent.run(
+                text, deps=deps, message_history=history, usage_limits=TURN_LIMITS
+            )
+        except Exception as exc:
+            ai_health.failed(exc, leads=True)
+            raise
+        ai_health.answered()
         usage = result.usage
         _log.info(
             "agent_usage",

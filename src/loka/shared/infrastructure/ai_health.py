@@ -13,12 +13,19 @@ switch ``DOWN_KEY`` on: the maintenance desk then
 keeps the messages without a word to the member (owner: « rien du tout »),
 and the owner is told once. Only the dashboard's « IA rétablie » switches it
 off, after a test call; the kept messages are then answered by themselves.
+
+A turn whose leading call fails that way is not answered by a poorer reading
+either: it is marked lost (``watch_turn``), nothing of it is saved, and the
+analysis consumer tries it again a little later (audit of 29 Dec 2026: 11 of
+the 13 model calls did not report here, the form agent among them).
 """
 
 from __future__ import annotations
 
 import time
 from collections import deque
+from contextvars import ContextVar
+from dataclasses import dataclass
 
 DOWN_KEY = "kora:ai_down"
 RESTORED_KEY = "kora:ai_restored"
@@ -40,23 +47,62 @@ _OUTAGE = frozenset(
         "ModelAPIError",
         "RateLimited",
         "ExternalServiceUnavailable",
-        "TimeoutException",
-        "ConnectError",
+        "TransportError",
+        "HTTPStatusError",
     }
 )
 
-_failures: deque[float] = deque(maxlen=50)
+# Refusals of the request itself: a poisoned message must not stop idia for all.
+_REFUSED = frozenset({400, 404, 413, 422})
+
+# (when, whether it was a refusal of the request itself)
+_failures: deque[tuple[float, bool]] = deque(maxlen=50)
 _answers: deque[float] = deque(maxlen=200)
+
+
+@dataclass(slots=True)
+class Turn:
+    lost: bool = False
+
+
+_turn: ContextVar[Turn | None] = ContextVar("ai_turn", default=None)
+
+
+def watch_turn() -> Turn:
+    """Follow the leading calls of the turn that starts in this task."""
+    turn = Turn()
+    _turn.set(turn)
+    return turn
+
+
+def lose_turn() -> None:
+    """The call that leads the turn got no answer from the provider."""
+    turn = _turn.get()
+    if turn is not None:
+        turn.lost = True
+
+
+def _status(exc: BaseException) -> int | None:
+    """The HTTP status, on a pydantic-ai error or an httpx one."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    return status if isinstance(status, int) else None
 
 
 def is_outage(exc: BaseException) -> bool:
     return any(kind.__name__ in _OUTAGE for kind in type(exc).__mro__)
 
 
-def failed(exc: BaseException | None = None) -> None:
-    """A model call the provider could not answer (``None``: a retryable status)."""
-    if exc is None or is_outage(exc):
-        _failures.append(time.time())
+def failed(exc: BaseException | None = None, *, leads: bool = False) -> None:
+    """A model call the provider could not answer (``None``: a retryable status).
+
+    ``leads``: the member's reply depended on it, so the turn is lost."""
+    if exc is not None and not is_outage(exc):
+        return
+    _failures.append((time.time(), exc is not None and _status(exc) in _REFUSED))
+    if leads:
+        lose_turn()
 
 
 def answered() -> None:
@@ -64,8 +110,13 @@ def answered() -> None:
 
 
 def tripped(*, restored_at: float = 0.0, now: float | None = None) -> bool:
-    """Enough failures lately, as many as answers, none from before a restore."""
+    """Enough failures lately, as many as answers, none from before a restore,
+    and not refusals only."""
     moment = time.time() if now is None else now
     since = max(restored_at, moment - WINDOW_SECONDS)
-    failures = sum(1 for at in _failures if at > since)
-    return failures >= OUTAGE_FAILURES and failures >= sum(1 for at in _answers if at > since)
+    recent = [refused for at, refused in _failures if at > since]
+    return (
+        len(recent) >= OUTAGE_FAILURES
+        and not all(recent)
+        and len(recent) >= sum(1 for at in _answers if at > since)
+    )

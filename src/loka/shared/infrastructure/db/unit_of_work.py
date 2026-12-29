@@ -60,6 +60,7 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
         self._repositories: dict[str, Any] = {}
         self._repository_factories = repository_factories or {}
         self._after_commit: list[Callable[[], None]] = []
+        self._before_commit: Callable[[], None] | None = None
         self._entered = False
 
     @property
@@ -82,6 +83,10 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
                 raise LookupError(f"repository '{name}' is not registered on this UnitOfWork")
             self._repositories[name] = factory(self)
         return self._repositories[name]
+
+    def before_commit(self, check: Callable[[], None]) -> None:
+        """A last check before anything is saved: raising there saves nothing."""
+        self._before_commit = check
 
     def after_commit(self, callback: Callable[[], None]) -> None:
         """Queue bookkeeping to run once the transaction is durable.
@@ -130,6 +135,8 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
         raise NotImplementedError
 
     async def commit(self) -> None:
+        if self._before_commit is not None:
+            self._before_commit()
         if self._aggregate_events:
             correlation_id = current_context().get("correlation_id") or "unknown"
             self._publisher.stage(self._aggregate_events, correlation_id=correlation_id)

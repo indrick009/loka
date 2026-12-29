@@ -29,6 +29,9 @@ class DatingSituation:
     proposed: str | None
     # The member's latest answers, newest first: « Helena, 20 ans — non (physique) ».
     answers: list[str]
+    # Yeses and noes given in all: ``answers`` holds only the latest, and Arturo
+    # was told 6 yeses for about 15 (29 Dec 2026).
+    given: tuple[int, int]
     # Yeses given and not answered yet, matches, talks: where things stand.
     standing: str
     # How many people are left to propose, and why none when there is none.

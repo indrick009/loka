@@ -16,6 +16,7 @@ import httpx
 from loka.bounded_contexts.dating.domain.attributes import MUST, PREFER, Wish, key_of
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.domain.profile_reader import ProfileReading
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.ai_usage import RecordUsage, tokens_of
 from loka.shared.infrastructure.config.settings import AISettings
 from loka.shared.infrastructure.logging import get_logger
@@ -89,11 +90,13 @@ class OpenRouterProfileReader:
                 started = time.monotonic()
                 response = await client.post("/chat/completions", json=body, headers=headers)
             response.raise_for_status()
+            ai_health.answered()
             data = response.json()
             await self._usage(model, data, started)
             content = str(data["choices"][0]["message"]["content"]).strip()
             parsed = json.loads(content.strip("`").removeprefix("json").strip())
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+            ai_health.failed(exc)
             _logger.warning("dating_profile_reader_failed", model=model, error=type(exc).__name__)
             return None
         return parsed if isinstance(parsed, dict) else None

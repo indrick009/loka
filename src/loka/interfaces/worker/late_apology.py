@@ -22,6 +22,7 @@ from loka.bounded_contexts.conversation.infrastructure.persistence.messaging_mod
     InboundMessageRow,
 )
 from loka.shared.domain.knowledge.voice import LANGUE, REGISTRE
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import AISettings
 from loka.shared.infrastructure.db.engine import Database
@@ -125,8 +126,10 @@ async def apology(
         async with httpx.AsyncClient(base_url=settings.base_url, timeout=20) as client:
             response = await client.post("/chat/completions", json=body, headers=headers)
         response.raise_for_status()
+        ai_health.answered()
         sentence = str(response.json()["choices"][0]["message"]["content"]).strip().strip('"')
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        ai_health.failed(exc)
         _logger.warning("late_apology_failed", error=type(exc).__name__)
         return fallback
     return " ".join(sentence.split())[:300] or fallback

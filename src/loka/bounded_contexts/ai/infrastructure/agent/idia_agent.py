@@ -38,6 +38,7 @@ from loka.shared.domain.knowledge.how_idia_works import GUIDE_TEXT
 from loka.shared.domain.knowledge.voice import REGISTER, register_of
 from loka.shared.domain.knowledge.where import place_from
 from loka.shared.domain.pricing import LODGING_FEE, restaurant_offer
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.logging import get_logger
 
 _log = get_logger(__name__)
@@ -296,9 +297,14 @@ class IdiaAgentModel:
         deps = IdiaDeps(state=state, user_text=text, register=register_of([*said, text]))
         if state.flow == "PROPERTY_SEARCH":
             deps.lodging = {k: v for k, v in state.facts.items() if k in SEARCH_FIELDS}
-        result = await self._agent.run(
-            text, deps=deps, message_history=history, usage_limits=TURN_LIMITS
-        )
+        try:
+            result = await self._agent.run(
+                text, deps=deps, message_history=history, usage_limits=TURN_LIMITS
+            )
+        except Exception as exc:
+            ai_health.failed(exc, leads=True)
+            raise
+        ai_health.answered()
         usage = result.usage
         _log.info(
             "agent_usage",

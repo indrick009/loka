@@ -78,6 +78,7 @@ class OpenRouterIntentModel:
             log.warning("openrouter_primary_model_failed", model=self._default)
             answer = await self._complete(prompt, model=self._fallback, api_key=api_key)
         if answer is None:
+            ai_health.lose_turn()
             raise ExternalServiceUnavailable(
                 "no OpenRouter model could answer the prompt",
                 context={"models": [self._default, self._fallback]},

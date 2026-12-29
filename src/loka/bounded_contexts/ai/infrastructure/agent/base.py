@@ -76,7 +76,7 @@ async def run_agent(
         result = await agent.run(prompt, deps=deps, usage_limits=limits)
     except Exception as exc:  # the caller answers with its fallback
         _logger.warning(f"{name}_agent_failed", error=type(exc).__name__, detail=str(exc)[:200])
-        ai_health.failed(exc)
+        ai_health.failed(exc, leads=True)
         return None
     ai_health.answered()
     usage = result.usage() if callable(result.usage) else result.usage

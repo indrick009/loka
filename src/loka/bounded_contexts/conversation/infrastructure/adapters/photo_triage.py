@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from loka.bounded_contexts.conversation.application.ports import PHOTO_SUBJECTS
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.ai_usage import RecordUsage, tokens_of
 from loka.shared.infrastructure.config.settings import AISettings
 from loka.shared.infrastructure.logging import get_logger
@@ -80,11 +81,13 @@ class OpenRouterPhotoTriage:
                 started = time.monotonic()
                 response = await client.post("/chat/completions", json=body, headers=headers)
             response.raise_for_status()
+            ai_health.answered()
             data = response.json()
             await self._usage(model, data, started)
             content = str(data["choices"][0]["message"]["content"]).strip()
             parsed = json.loads(content.strip("`").removeprefix("json").strip())
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+            ai_health.failed(exc)
             _logger.warning("photo_triage_failed", model=model, error=type(exc).__name__)
             return None
         subject = parsed.get("subject") if isinstance(parsed, dict) else None

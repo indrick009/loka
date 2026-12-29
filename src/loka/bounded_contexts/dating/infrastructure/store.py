@@ -383,6 +383,16 @@ class SqlAlchemyDatingStore:
         ).scalar_one_or_none()
         return _talk(row) if row is not None else None
 
+    async def answer_counts(self, profile_id: uuid.UUID) -> tuple[int, int]:
+        """How many yeses and noes the member gave in all."""
+        rows = await self._session.execute(
+            select(DatingAnswerRow.liked, func.count())
+            .where(DatingAnswerRow.from_profile == profile_id)
+            .group_by(DatingAnswerRow.liked)
+        )
+        counts = {bool(liked): int(number) for liked, number in rows.all()}
+        return counts.get(True, 0), counts.get(False, 0)
+
     async def recent_answers(
         self, profile_id: uuid.UUID, limit: int = 6
     ) -> list[tuple[Profile, bool, str | None]]:

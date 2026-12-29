@@ -20,6 +20,7 @@ from loka.bounded_contexts.conversation.infrastructure.composition import domain
 from loka.bounded_contexts.conversation.infrastructure.messaging_composition import (
     CONVERSATION_SESSION_REPOSITORY,
 )
+from loka.bounded_contexts.dating.application.matchmaking import ranked_for
 from loka.bounded_contexts.dating.application.results import Proposed
 from loka.bounded_contexts.dating.conversation.keys import PROPOSED_KEY
 from loka.bounded_contexts.dating.conversation.ranking import proposing
@@ -46,6 +47,7 @@ SWEEP_EVERY_SECONDS = 15 * 60
 _YES_KEY = "dating:nudged:yes:{waiting}:{silent}"
 _TALK_KEY = "dating:nudged:talk:{talk}:{side}:{at}"
 _KEEP_SECONDS = 30 * 86400
+_PUSH = "dating_nudge"
 # The one who has not answered sees the person again after an hour, and gets
 # at most one such reminder per ``ASK_SPACING_SECONDS``.
 ASK_AFTER_MINUTES = 60
@@ -124,6 +126,32 @@ async def _next_for(turns: DatingTurns, member: Profile, now: datetime) -> Profi
     return result.person if isinstance(result, Proposed) else None
 
 
+async def _may_be_told(
+    store: SqlAlchemyDatingStore,
+    desk: ConversationDesk,
+    redis: Redis,
+    member: Profile,
+    key: str,
+    last_wrote: datetime | None,
+    now: datetime,
+) -> bool:
+    """The rules a nudge meets before it goes, read before the matchmaker's
+    model is asked: nine members it could not write to were compared again
+    every 15 minutes, all day (audit of 29 Dec 2026)."""
+    if await redis.exists(key):
+        return False
+    if await store.matched_since(member.profile_id, now - timedelta(days=MATCH_QUIET_DAYS)):
+        return False
+    if await desk.busy(member.user_id, now=now):
+        return False
+    if not await desk.may_push(member.user_id, _PUSH, now=now):
+        return False
+    # Someone to show means a card: only within the unanswered-profiles limit.
+    return await profile_pushes.may_send(redis, member.user_id, last_wrote) or not (
+        await ranked_for(store, member, now=now)
+    )
+
+
 async def nudge_once(
     database: Database, redis: Redis, settings: Settings, *, now: datetime
 ) -> int:
@@ -139,6 +167,7 @@ async def nudge_once(
         desk = ConversationDesk(uow, uow.repository(CONVERSATION_SESSION_REPOSITORY))
         nudges = await _silent_side(store, desk, redis, now)
         since = now - timedelta(days=LOOK_BACK_DAYS)
+        wrote = await store.last_wrote()
         # One message per member, naming everyone he waits on.
         yeses: dict[str, tuple[Profile, list[Profile]]] = {}
         for waiting, silent in await store.unanswered_yeses(cutoff, since):
@@ -149,6 +178,10 @@ async def nudge_once(
             ids = ".".join(sorted(str(s.profile_id) for s in silents))
             key = _YES_KEY.format(waiting=waiting.profile_id, silent=ids)
             names = [s.first_name for s in silents]
+            if not await _may_be_told(
+                store, desk, redis, waiting, key, wrote.get(waiting.user_id), now
+            ):
+                continue
             # Three hours at most: the next profile comes with the news
             # (decision of 26 Nov 2026).
             other = await _next_for(turns, waiting, now)
@@ -178,7 +211,6 @@ async def nudge_once(
             nudges.append(_Nudge(key, member, text, names=(them.first_name,)))
         told: set[str] = set()
         matched_after = now - timedelta(days=MATCH_QUIET_DAYS)
-        wrote = await store.last_wrote()
         for nudge in nudges:
             uid = str(nudge.member.user_id)
             if uid in told or await redis.exists(nudge.key):
@@ -204,7 +236,7 @@ async def nudge_once(
                 card=nudge.card,
                 steer=proposing(nudge.card) if nudge.card is not None else None,
                 names=nudge.names,
-                push="dating_nudge",
+                push=_PUSH,
             )
             if said:
                 told.add(uid)

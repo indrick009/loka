@@ -50,6 +50,7 @@ from loka.bounded_contexts.housing.conversation.texts.conversation_copy import (
 )
 from loka.shared.domain.knowledge import market
 from loka.shared.domain.pricing import LODGING_FEE
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.logging import get_logger
 
 _log = get_logger(__name__)
@@ -232,9 +233,14 @@ class TenantSearchAgent:
             submit=submit,
             known_place=known_place,
         )
-        result = await self._agent.run(
-            text, deps=deps, message_history=list(history), usage_limits=TURN_LIMITS
-        )
+        try:
+            result = await self._agent.run(
+                text, deps=deps, message_history=list(history), usage_limits=TURN_LIMITS
+            )
+        except Exception as exc:
+            ai_health.failed(exc, leads=True)
+            raise
+        ai_health.answered()
         output = result.output
         message = output.reply.strip()
         if deps.hits:

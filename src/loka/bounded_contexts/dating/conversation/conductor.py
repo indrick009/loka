@@ -250,6 +250,7 @@ async def describe(
         profile=_profile(member),
         proposed=card(proposed) if proposed else None,
         answers=answers,
+        given=await store.answer_counts(member.profile_id),
         standing=await turns._standing(member, language),
         left=left,
         thread=thread,

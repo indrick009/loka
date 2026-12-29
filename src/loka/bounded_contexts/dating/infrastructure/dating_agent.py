@@ -280,7 +280,8 @@ def _situation(situation: DatingSituation) -> str:
     return (
         f"Profil de {who} : {situation.profile}\n"
         f"Personne proposée, qui attend sa réponse : {situation.proposed or 'personne'}\n"
-        f"Ses dernières réponses :\n{answers}\n"
+        f"Ses réponses en tout : {situation.given[0]} oui, {situation.given[1]} non\n"
+        f"Les plus récentes seulement :\n{answers}\n"
         f"Dernière personne refusée : {situation.last_refused or 'aucune'}\n"
         f"Où il en est : {situation.standing or 'rien en cours'}\n"
         f"Qui reste à lui proposer : {situation.left}\n"

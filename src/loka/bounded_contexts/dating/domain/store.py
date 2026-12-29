@@ -112,6 +112,9 @@ class DatingStore(Protocol):
         """``(waiting, silent)``: yeses given between ``since`` and ``before`` the
         other never answered."""
 
+    async def answer_counts(self, profile_id: uuid.UUID) -> tuple[int, int]:
+        """How many yeses and noes the member gave in all."""
+
     async def recent_answers(
         self, profile_id: uuid.UUID, limit: int = 6
     ) -> list[tuple[Profile, bool, str | None]]:

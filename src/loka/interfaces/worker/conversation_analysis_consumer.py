@@ -47,8 +47,11 @@ from loka.interfaces.worker.referral_desk import ReferralDesk
 from loka.interfaces.worker.stuck_guard import UNSUPPORTED
 from loka.interfaces.worker.team_desk import TeamDesk
 from loka.interfaces.worker.voice_desk import VoiceDesk
+from loka.shared.domain.errors import RateLimited
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.broker.consumer import (
     ConsumerBase,
+    DeferredHandlerError,
     PermanentHandlerError,
     RetryableHandlerError,
 )
@@ -125,6 +128,18 @@ def redis_lock_factory(settings: Settings) -> ConversationLockFactory:
 HOLD_EXPIRY = timedelta(hours=6)
 
 
+# A turn the AI could not lead comes back after this long, this many times. By
+# then idia is « IA indisponible » and keeps the message, or this message alone
+# is refused and the rules answer it.
+AI_RETRY_DELAY_MS = 20_000
+AI_RETRIES = 3
+_AI_RETRY_KEY = "kora:ai_retry:{message}"
+
+
+class _TurnLost(Exception):
+    """The AI did not answer the call this turn rests on: nothing is saved."""
+
+
 def _expired(hold: Any, now: datetime) -> bool:
     try:
         since = datetime.fromisoformat(hold.since)
@@ -156,6 +171,7 @@ class ConversationAnalysisConsumer(ConsumerBase):
             socket_connect_timeout=3,
             socket_timeout=3,
         )
+        self._redis = redis
         self._holds = RedisConversationHolds(redis)
         self._privacy = PrivacyDesk(database, redis, settings)
         self._complaints = ComplaintDesk(database, redis, settings)
@@ -292,13 +308,37 @@ class ConversationAnalysisConsumer(ConsumerBase):
         Split out so ``handle`` reads as what it is — serialise, analyse, log —
         and so the transaction's lifetime is visibly nested inside the lock's.
         """
-        async with unit_of_work(self._database) as uow:
-            return await analyse_conversation_message_use_case(
-                uow, settings=self._settings
-            ).execute(
-                AnalysisCommand(message_id=message_id, session_id=session_id),
-                now=datetime.now(UTC),
-            )
+        turn = ai_health.watch_turn()
+        last_try = await self._ai_tries(message_id) >= AI_RETRIES
+
+        def answered_by_ai() -> None:
+            if turn.lost and not last_try:
+                raise _TurnLost
+
+        try:
+            async with unit_of_work(self._database) as uow:
+                uow.before_commit(answered_by_ai)
+                return await analyse_conversation_message_use_case(
+                    uow, settings=self._settings
+                ).execute(
+                    AnalysisCommand(message_id=message_id, session_id=session_id),
+                    now=datetime.now(UTC),
+                )
+        except (_TurnLost, RateLimited) as exc:
+            if last_try:
+                raise
+            key = _AI_RETRY_KEY.format(message=message_id)
+            await self._redis.incr(key)
+            await self._redis.expire(key, 3600)
+            journal("ai_retry", str(session_id), message_id=str(message_id))
+            raise DeferredHandlerError(AI_RETRY_DELAY_MS) from exc
+
+    async def _ai_tries(self, message_id: uuid.UUID) -> int:
+        try:
+            return int(await self._redis.get(_AI_RETRY_KEY.format(message=message_id)) or 0)
+        except Exception as exc:  # unreadable: answered as before, never lost
+            _logger.warning("ai_retry_unreadable", error=type(exc).__name__)
+            return AI_RETRIES
 
 
 def parse_analysis_payload(payload: dict[str, Any]) -> tuple[uuid.UUID, uuid.UUID]:
