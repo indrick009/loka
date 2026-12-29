@@ -46,6 +46,34 @@
   .mute { color:var(--mute); } .hidden { display:none; }
   #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1d2330; color:#fff; padding:10px 16px; border-radius:10px; max-width:90%; }
   #login { max-width:380px; margin:12vh auto; }
+  .back { display:none; }
+  @media (max-width:700px) {
+    body { font-size:16px; }
+    input, textarea, button { font-size:16px; }
+    header { flex-wrap:wrap; gap:8px; padding:10px 12px; }
+    header .right { margin-left:auto; order:2; }
+    nav { order:3; width:100%; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    nav button { white-space:nowrap; padding:10px 12px; }
+    main { padding:12px; }
+    .card { padding:12px; border-radius:10px; }
+    .grid { grid-template-columns:repeat(2,1fr); gap:8px; }
+    .tile .n { font-size:22px; }
+    .row > input { min-width:0; width:100%; flex-basis:100%; }
+    .row > button { flex:1; padding:12px; }
+    button.act { padding:12px 14px; }
+    .msg { max-width:92%; }
+    .chat { max-height:55vh; }
+    #login { margin:6vh 12px; }
+    /* Tables become one card per row. */
+    table.stack thead { display:none; }
+    table.stack tr { display:block; border-bottom:1px solid var(--line); padding:8px 0; }
+    table.stack td { display:block; border:0; padding:2px 0; }
+    table.stack td[data-l]::before { content:attr(data-l) " : "; color:var(--mute); font-size:13px; }
+    /* Conversations: the list, or the thread, never both. */
+    .split.reading > :first-child { display:none; }
+    .split:not(.reading) > #threadbox { display:none; }
+    .back { display:inline-block; margin-bottom:8px; }
+  }
 </style>
 </head>
 <body>

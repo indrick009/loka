@@ -49,7 +49,7 @@ $("enter").onclick = async () => {
 $("logout").onclick = async () => { await api("logout", {}).catch(() => {}); showLogin(); };
 
 // --- tabs ----------------------------------------------------------------
-const loaders = { overview: loadOverview, holds: loadHolds, payments: loadPayments, services: loadServices };
+const loaders = { overview: loadOverview, holds: async () => { closeThread(); await loadHolds(); }, payments: loadPayments, services: loadServices };
 function open(tab) {
   for (const b of document.querySelectorAll("nav button")) b.classList.toggle("on", b.dataset.tab === tab);
   for (const name of Object.keys(loaders)) $(name).classList.toggle("hidden", name !== tab);
@@ -84,8 +84,15 @@ async function loadHolds() {
       el("td", {}, el("span", { class: "pill " + (h.signal === "manual" ? "manual" : "") }, h.signal === "manual" ? "manuel" : h.signal))));
 }
 
+const split = () => document.querySelector("#holds .split");
+function closeThread() {
+  split().classList.remove("reading");
+  $("threadbox").replaceChildren(el("p", { class: "mute" }, "Choisis une conversation."));
+}
+
 async function openThread(hold) {
   current = hold;
+  split().classList.add("reading");
   const data = await api("thread?phone=" + encodeURIComponent(hold.phone));
   const chat = el("div", { class: "chat" });
   for (const line of data.lines)
@@ -96,13 +103,14 @@ async function openThread(hold) {
     catch (e) { toast(e.message); }
   };
   $("threadbox").replaceChildren(
+    el("button", { class: "act ghost back", onclick: closeThread }, "← Retour à la liste"),
     el("h3", {}, (data.name ? data.name + " · " : "") + hold.phone),
     el("p", { class: "mute" }, hold.incident + " · " + hold.signal + (hold.note ? " · consigne : " + hold.note : "")),
     hold.withheld ? el("p", { class: "mute" }, "Réponse retenue : " + hold.withheld) : "",
     chat, words,
     el("div", { class: "row", style: "margin-top:8px" },
       el("button", { class: "act", onclick: async () => { if (words.value.trim()) { await send(words.value); openThread(current); } } }, "Envoyer (je prends la main)"),
-      el("button", { class: "act ghost", onclick: async () => { if (confirm("Rendre la main à idia pour " + hold.phone + " ?")) { await send("fin"); $("threadbox").replaceChildren(el("p", { class: "mute" }, "Rendu à idia.")); } } }, "Rendre la main à idia")));
+      el("button", { class: "act ghost", onclick: async () => { if (confirm("Rendre la main à idia pour " + hold.phone + " ?")) { await send("fin"); closeThread(); toast("Rendu à idia."); } } }, "Rendre la main à idia")));
   chat.scrollTop = chat.scrollHeight;
 }
 
@@ -136,12 +144,12 @@ async function loadPayments() {
       } }, "Tous prévenus : vider la liste"));
     }
   }
-  const table = el("table", {}, el("thead", {}, el("tr", {}, ...["Quand", "Membre", "Pour", "Montant", "Statut", "Référence"].map((h) => el("th", {}, h)))));
+  const table = el("table", { class: "stack" }, el("thead", {}, el("tr", {}, ...["Quand", "Membre", "Pour", "Montant", "Statut", "Référence"].map((h) => el("th", {}, h)))));
   const body = el("tbody");
   for (const u of data.unlocks)
-    body.append(el("tr", {}, el("td", {}, when(u.at)), el("td", {}, (u.name || "") + " " + u.phone),
-      el("td", {}, PURPOSE[u.purpose] || u.purpose), el("td", {}, u.amount + " FCFA"),
-      el("td", {}, el("span", { class: "pill " + u.status }, u.status)), el("td", { class: "mute" }, u.reference)));
+    body.append(el("tr", {}, el("td", {}, el("b", {}, when(u.at))), el("td", { "data-l": "Membre" }, (u.name || "") + " " + u.phone),
+      el("td", { "data-l": "Pour" }, PURPOSE[u.purpose] || u.purpose), el("td", { "data-l": "Montant" }, u.amount + " FCFA"),
+      el("td", { "data-l": "Statut" }, el("span", { class: "pill " + u.status }, u.status)), el("td", { class: "mute", "data-l": "Réf." }, u.reference)));
   if (!data.unlocks.length) body.append(el("tr", {}, el("td", { class: "mute" }, "Aucun paiement.")));
   table.append(body);
   $("payments").replaceChildren(operators, el("div", { class: "card" }, el("h3", {}, "Paiements"), table));
@@ -158,7 +166,7 @@ async function loadServices() {
         if (!confirm((s.active ? "Éteindre " : "Allumer ") + s.name + " ?")) return;
         await api("service", { key: s.key, active: !s.active }); loadServices();
       } }, s.active ? "Éteindre" : "Allumer"))));
-  $("services").replaceChildren(el("div", { class: "card" }, el("h3", {}, "Services"), el("table", {}, body)));
+  $("services").replaceChildren(el("div", { class: "card" }, el("h3", {}, "Services"), el("table", { class: "stack" }, body)));
 }
 
 // --- start ---------------------------------------------------------------
