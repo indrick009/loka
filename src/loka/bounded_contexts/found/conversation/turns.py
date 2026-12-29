@@ -25,7 +25,11 @@ from loka.bounded_contexts.found.domain.documents import (
     could_be,
 )
 from loka.bounded_contexts.found.domain.store import FoundStore
-from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact, payer_answer
+from loka.bounded_contexts.payment.application.unlock_contact import (
+    NEEDS_NUMBER,
+    UnlockContact,
+    payer_answer,
+)
 from loka.bounded_contexts.payment.domain.contact_unlock import FOUND as FOUND_PURPOSE
 
 DECLARATION_KEY = "_declaration"
@@ -201,6 +205,8 @@ class FoundTurns:
         payer = payer_answer(turn.text, turn.session.phone.e164)
         if payer is None:
             return say(texts.pay_or_not(), question=UNLOCK_KEY)
+        if payer == NEEDS_NUMBER:
+            return say(texts.payment_number_needed(), question=UNLOCK_KEY)
         if payer == "":
             return say(texts.unlock_later(), question=UNLOCK_KEY)
         asked = await self._unlock.request(

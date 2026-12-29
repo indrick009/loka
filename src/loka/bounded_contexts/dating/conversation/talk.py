@@ -41,7 +41,11 @@ from loka.bounded_contexts.dating.domain.talk_agent import TalkAgent, TalkSituat
 from loka.bounded_contexts.dating.domain.talk_reader import TalkLine, TalkReader, TalkReading
 from loka.bounded_contexts.dating.presentation import exact, notices, replies
 from loka.bounded_contexts.dating.presentation import talk as talk_texts
-from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact, payer_answer
+from loka.bounded_contexts.payment.application.unlock_contact import (
+    NEEDS_NUMBER,
+    UnlockContact,
+    payer_answer,
+)
 from loka.bounded_contexts.payment.domain.contact_unlock import DATING_PLUS
 from loka.shared.infrastructure.conversation_log import journal
 
@@ -560,6 +564,10 @@ class DatingTalk:
         if payer is None:
             return await self._reply(
                 turn, desk, talk, other, talk_texts.plus_offer(other), PLUS_KEY, voiced=False
+            )
+        if payer == NEEDS_NUMBER:
+            return await self._reply(
+                turn, desk, talk, other, replies.payment_number_needed(), PLUS_KEY
             )
         if payer == "":
             return await self._reply(turn, desk, talk, other, talk_texts.plus_declined(other))

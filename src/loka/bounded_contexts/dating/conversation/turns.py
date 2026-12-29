@@ -55,7 +55,11 @@ from loka.bounded_contexts.dating.domain.talk import CLOSED
 from loka.bounded_contexts.dating.domain.talk_agent import TalkAgent
 from loka.bounded_contexts.dating.domain.talk_reader import TalkReader
 from loka.bounded_contexts.dating.presentation import exact, notices, replies
-from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact, payer_answer
+from loka.bounded_contexts.payment.application.unlock_contact import (
+    NEEDS_NUMBER,
+    UnlockContact,
+    payer_answer,
+)
 from loka.bounded_contexts.payment.domain.contact_unlock import DATING as DATING_PURPOSE
 from loka.shared.infrastructure.conversation_log import journal
 
@@ -595,6 +599,8 @@ class DatingTurns:
         payer = payer_answer(turn.text, turn.session.phone.e164)
         if payer is None:
             return say(exact.pay_or_not(), question=UNLOCK_KEY)
+        if payer == NEEDS_NUMBER:
+            return say(replies.payment_number_needed(), question=UNLOCK_KEY)
         if payer == "":
             return await self._close(turn, desk, replies.unlock_later())
         asked = await self._unlock.request(

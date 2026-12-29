@@ -210,6 +210,15 @@ def unlock_failed() -> str:
     return "Le paiement n'a pas pu être lancé. Envoie un autre numéro Mobile Money."
 
 
+def payment_number_needed() -> str:
+    """His number is not MTN or Orange, the only ones Fapshi charges."""
+    return (
+        "Ce numéro n'est ni MTN ni Orange, je ne peux pas lancer le paiement dessus. "
+        "Envoie-moi le numéro MTN Mobile Money ou Orange Money avec lequel tu veux payer "
+        "(6XX XX XX XX)."
+    )
+
+
 def unlock_later() -> str:
     return "D'accord. Réponds PAYER quand tu veux obtenir son numéro."
 

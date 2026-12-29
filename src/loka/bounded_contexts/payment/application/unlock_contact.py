@@ -12,9 +12,17 @@ from loka.bounded_contexts.payment.domain.contact_unlock import (
     ContactUnlock,
     fee_for,
 )
+from loka.bounded_contexts.payment.domain.value_objects.mobile_operator import (
+    local_number,
+    operator_of,
+)
 
 _NO = ("non", "no", "pas maintenant", "plus tard", "annule")
 _YES = ("payer", "paye", "oui", "yes", "ok", "d'accord", "dac", "vas-y", "go")
+
+NEEDS_NUMBER = "needs-number"
+"""The member must send an MTN or Orange number: his own is neither, or the
+one he typed is neither (owner, 29 Dec 2026)."""
 
 
 class MobileMoney(Protocol):
@@ -31,15 +39,17 @@ class UnlockStore(Protocol):
 
 def payer_answer(text: str | None, own_phone: str) -> str | None:
     """The number to charge: his own on a yes, the one he typed, ``""`` for no,
-    ``None`` when he said neither."""
+    ``None`` when he said neither, ``NEEDS_NUMBER`` when the number is not an
+    MTN or Orange one."""
     folded = (text or "").strip().casefold()
     digits = re.sub(r"\D", "", folded)
     if len(digits) >= 9:
-        return f"+237{digits[-9:]}"
+        typed = local_number(digits) or digits[-9:]
+        return f"+237{typed}" if operator_of(typed) else NEEDS_NUMBER
     if folded.startswith(_NO):
         return ""
     if folded.startswith(_YES):
-        return own_phone
+        return own_phone if operator_of(own_phone) else NEEDS_NUMBER
     return None
 
 
