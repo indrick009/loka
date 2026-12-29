@@ -50,14 +50,25 @@ from loka.bounded_contexts.conversation.infrastructure.composition import domain
 from loka.bounded_contexts.conversation.infrastructure.messaging_composition import (
     CONVERSATION_SESSION_REPOSITORY,
 )
+from loka.bounded_contexts.payment.domain.value_objects.mobile_operator import operator_of
+from loka.bounded_contexts.payment.infrastructure.operator_switch import RedisOperatorSwitch
 from loka.interfaces.cli import dating_resume
+from loka.interfaces.workers import profile_pushes
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import Settings, get_settings
 from loka.shared.infrastructure.conversation_log import journal
 from loka.shared.infrastructure.db.engine import Database
 
 TEST_PHONES = frozenset({"+237692617975", "+237658528664"})
-SORRY = "On était en maintenance quelques jours, désolée pour l'attente."
+# No more excuse for a maintenance: the campaign of 29 Dec 2026 is a hello.
+HELLO = "Bonjour 👋"
+# Closest to a result first: a WhatsApp Web campaign takes over an hour.
+_ORDER = (
+    "rencontre: déblocage", "rencontre: oui en attente", "rencontre: oui/non dû",
+    "rencontre: discussion", "profil commencé", "rencontre: nouvelle proposition",
+    "tâche interrompue", "rencontre: on continue", "particulier", "nouveautés",
+)
+_HELD_BACK = "non envoyé"
 _FESTIVE = {
     "FEMME": "Et entre nous, tu vas trouver l'argent des fêtes où ? 😄",
     "HOMME": "Et entre nous, tu vas vraiment passer les fêtes seul ? 😄",
@@ -72,6 +83,8 @@ _TASKS = {
     "BOOKING_TRIP": "ton billet de bus",
 }
 _TALKING = timedelta(hours=12)
+_SWITCH = RedisOperatorSwitch(get_settings().redis_url)
+_REDIS = Redis.from_url(get_settings().redis_url, decode_responses=True)
 _MEMBERS = text(
     """
     with s as (
@@ -131,10 +144,32 @@ async def plan(
             if await redis.exists(f"hold:{session_id}"):
                 continue
             item = _one(user_id, phone, flow, step, inbound, profiled, steps.get(user_id))
+            if item.segment.startswith("rencontre: déblocage") and await _cannot_pay(phone):
+                item = replace(item, segment=f"{item.segment} ({_HELD_BACK} : opérateur coupé)")
+            elif item.segment.startswith("rencontre:") and not await profile_pushes.may_send(
+                redis, user_id, last_at
+            ):
+                # Two profiles left unanswered: he asks for the next one himself
+                # (owner, 29 Dec 2026). News and greetings still go.
+                item = replace(
+                    item, segment=f"{item.segment} ({_HELD_BACK} : 2 profils sans réponse)"
+                )
             out.append(_festive(item, sex))
     finally:
         await redis.aclose()
-    return out
+    return sorted(out, key=_rank)
+
+
+def _rank(item: Relaunch) -> int:
+    return next(
+        (i for i, head in enumerate(_ORDER) if item.segment.startswith(head)), len(_ORDER)
+    )
+
+
+async def _cannot_pay(phone: str) -> bool:
+    """A match is not asked to pay on an operator Fapshi refuses today."""
+    operator = operator_of(phone)
+    return operator is not None and await _SWITCH.is_down(operator)
 
 
 def _one(
@@ -148,9 +183,9 @@ def _one(
 ) -> Relaunch:
     if profiled:
         if resume is not None and resume.member is not None:
-            said = f"{SORRY} {' '.join(resume.lines)}"
+            said = " ".join(resume.lines)
             return Relaunch(user_id, phone, "rencontre: " + resume.where, said, resume)
-        said = f"{SORRY} Je suis là si tu veux qu'on continue tes rencontres : on continue ?"
+        said = f"{HELLO} Je suis là si tu veux qu'on continue tes rencontres : on continue ?"
         return Relaunch(user_id, phone, "rencontre: on continue", said)
     if flow == "DATING_PROFILE":
         said = (
@@ -161,11 +196,13 @@ def _one(
     task = _TASKS.get(flow)
     if task is not None and step not in ("START", "PUBLISHED") and inbound > 2:
         return Relaunch(
-            user_id, phone, "tâche interrompue", f"{SORRY} Tu veux qu'on reprenne {task} ?"
+            user_id, phone, "tâche interrompue", f"{HELLO} Tu veux qu'on reprenne {task} ?"
         )
+    # Only what idia can deliver today: no bus (no agency yet), no places.
     said = (
-        "Bonjour ! idia a de nouvelles fonctionnalités depuis ton dernier passage. "
-        "Tu veux que je te les présente ?"
+        f"{HELLO} Je peux t'aider à trouver un logement, un repas du jour près de chez toi, "
+        "une rencontre sérieuse, un document perdu, ou te faire un design ou un site web. "
+        "Par quoi on commence ?"
     )
     return Relaunch(user_id, phone, "nouveautés", said)
 
@@ -198,6 +235,8 @@ async def send(
 ) -> int:
     sent = 0
     for item in relaunches:
+        if _HELD_BACK in item.segment:
+            continue
         now = datetime.now(UTC)
         async with unit_of_work(database) as uow:
             desk = ConversationDesk(uow, uow.repository(CONVERSATION_SESSION_REPOSITORY))
@@ -216,6 +255,8 @@ async def send(
             else:
                 await desk.notify(item.user_id, item.said, now=now, push="relaunch")
             await uow.commit()
+        if step is not None and step.card is not None:
+            await profile_pushes.sent(_REDIS, item.user_id, now)
         if item.segment == "particulier":
             await _release(settings, item.user_id, database)
         journal("relaunch", item.phone, segment=item.segment)

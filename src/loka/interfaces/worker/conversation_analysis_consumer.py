@@ -38,6 +38,7 @@ from loka.bounded_contexts.conversation.infrastructure.composition import (
 from loka.bounded_contexts.conversation.infrastructure.persistence.inbound_message_repository import (  # noqa: E501
     SqlAlchemyInboundMessageRepository,
 )
+from loka.interfaces.worker.burst_desk import BurstDesk
 from loka.interfaces.worker.closing_desk import ClosingDesk
 from loka.interfaces.worker.complaint_desk import ComplaintDesk
 from loka.interfaces.worker.maintenance_desk import MaintenanceDesk
@@ -163,6 +164,7 @@ class ConversationAnalysisConsumer(ConsumerBase):
         self._closing = ClosingDesk(database)
         self._maintenance = MaintenanceDesk(database, redis, settings)
         self._voice = VoiceDesk(database, settings)
+        self._burst = BurstDesk(database)
 
     async def _moves_on(self, hold: Any, message_id: uuid.UUID) -> bool:
         """Whether a thread held for an unoffered request now asks for something else."""
@@ -247,6 +249,9 @@ class ConversationAnalysisConsumer(ConsumerBase):
                 raise RetryableHandlerError(
                     f"conversation {session_id} is still being analysed"
                 ) from exc
+            # « Non » then « montre-moi celle de 18 ans » 2 s later: one turn.
+            if await self._burst.handed_over(message_id):
+                return
             # The welcome, the privacy summary and the erasure come before any model.
             if await self._privacy.handle(message_id, session_id):
                 return

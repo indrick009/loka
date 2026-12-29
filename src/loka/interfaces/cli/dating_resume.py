@@ -72,6 +72,7 @@ JOURNAL = Path("logs/conversations.jsonl")
 # Someone who wrote this recently is already followed by the engine.
 QUIET = timedelta(hours=20)
 MATCH_QUIET = timedelta(days=7)
+OWED_LOOK_BACK = timedelta(days=30)
 # A « non » is explained by what the member wrote just before it was stored.
 REASON_WINDOW = timedelta(minutes=3)
 # Words that answer without saying why: never kept as a reason.
@@ -199,6 +200,13 @@ async def plan(settings: Settings, database: Database, now: datetime) -> list[St
         told = _last_told()
         refusals = await store.refusals()
         members = {m.user_id: m for m in await store.members()}
+        # A yes given to them and never answered: the closest to a match there is
+        # (21 members on 29 Dec 2026). The latest one waits first.
+        waits: dict[uuid.UUID, Profile] = {}
+        for waiting, silent in await store.unanswered_yeses(
+            before=now - timedelta(hours=1), since=now - OWED_LOOK_BACK
+        ):
+            waits[silent.user_id] = waiting
         latest: dict[uuid.UUID, ConversationSessionRow] = {}
         for row in (
             await uow.session.execute(
@@ -210,7 +218,10 @@ async def plan(settings: Settings, database: Database, now: datetime) -> list[St
         for user_id, row in latest.items():
             if now - told.get(row.phone_e164.lstrip("+"), datetime.min.replace(tzinfo=UTC)) < QUIET:
                 continue
-            step = await _step_of(store, judge, refusals, members.get(user_id), row, wrote, now)
+            step = await _step_of(
+                store, judge, refusals, members.get(user_id), row, wrote, now,
+                waits.get(user_id),
+            )
             if step is not None:
                 steps.append(step)
     return steps
@@ -224,6 +235,7 @@ async def _step_of(
     row: ConversationSessionRow,
     wrote: dict[uuid.UUID, datetime],
     now: datetime,
+    waiting: Profile | None = None,
 ) -> Step | None:
     user_id = row.user_id
     dating = row.flow == FlowName.DATING_PROFILE.value
@@ -274,6 +286,16 @@ async def _step_of(
         )
     if dating and question == TALK_KEY:
         return None
+    if (
+        waiting is not None
+        and member.could_meet(waiting)
+        and not await store.in_relation(waiting.user_id)
+    ):
+        said = f"{notices.someone_waits()} {notices.proposal(waiting, 'fr')}"
+        return Step(
+            user_id, phone, f"oui en attente: {waiting.first_name}", [said],
+            card=waiting, member=member,
+        )
     ranked = await ranked_for(store, member, now=now)
     if not ranked:
         return None

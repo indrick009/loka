@@ -29,6 +29,7 @@ from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingSt
 from loka.bounded_contexts.dating.presentation import notices
 from loka.bounded_contexts.food.domain.menu import DOUALA
 from loka.interfaces.worker.maintenance_desk import under_maintenance
+from loka.interfaces.workers import profile_pushes
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import Settings
 from loka.shared.infrastructure.conversation_log import journal
@@ -177,6 +178,7 @@ async def nudge_once(
             nudges.append(_Nudge(key, member, text, names=(them.first_name,)))
         told: set[str] = set()
         matched_after = now - timedelta(days=MATCH_QUIET_DAYS)
+        wrote = await store.last_wrote()
         for nudge in nudges:
             uid = str(nudge.member.user_id)
             if uid in told or await redis.exists(nudge.key):
@@ -186,6 +188,12 @@ async def nudge_once(
                 # at other profiles (journal of 26 Nov 2026, 10:43).
                 continue
             if await desk.busy(nudge.member.user_id, now=now):
+                continue
+            # A card, or a reminder of one: a profile, counted (owner, 29 Dec 2026).
+            profile = nudge.card is not None or nudge.key.startswith("dating:ask:")
+            if profile and not await profile_pushes.may_send(
+                redis, nudge.member.user_id, wrote.get(nudge.member.user_id)
+            ):
                 continue
             # Written by the agent from the member's situation; the card after it.
             said = await turns.writer.tell(
@@ -200,6 +208,8 @@ async def nudge_once(
             )
             if said:
                 told.add(uid)
+                if profile:
+                    await profile_pushes.sent(redis, nudge.member.user_id, now)
                 await redis.set(nudge.key, "1", ex=_KEEP_SECONDS)
                 if nudge.key.startswith("dating:ask:"):
                     await redis.set(

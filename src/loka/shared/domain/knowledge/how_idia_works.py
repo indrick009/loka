@@ -55,7 +55,10 @@ GUIDE = {
     ),
     "Rencontre": (
         "A profile: first name, age, sex, profession, city, a real photo (no filter or AI "
-        "photo), a description with red flags, where to look for love. The description is "
+        "photo), a description with red flags, where to look for love. Anyone can join "
+        "from anywhere, in Cameroon or abroad, and look for love in a city, a whole country "
+        "or abroad; today almost every member lives in Cameroon, so the chances are best "
+        "there (« partout dans le monde ? », 29 Dec 2026). The description is "
         "read by idia only, never shown. idia never shows a list of members (« montre-moi "
         "les filles de Bafoussam »): it proposes one person at a time, of the other "
         "sex; when both say yes, they ask each other questions through idia (10 messages "

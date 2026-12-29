@@ -31,6 +31,7 @@ from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingSt
 from loka.bounded_contexts.dating.presentation import notices
 from loka.bounded_contexts.food.domain.menu import DOUALA
 from loka.interfaces.worker.maintenance_desk import under_maintenance
+from loka.interfaces.workers import profile_pushes
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import Settings
 from loka.shared.infrastructure.conversation_log import journal
@@ -91,6 +92,8 @@ async def propose_once(
                 continue
             if await _owes_a_yes(store, desk, member):
                 continue
+            if not await profile_pushes.may_send(redis, member.user_id, last):
+                continue  # two profiles unanswered: none more until he writes
             # The matchmaker chooses, as in the conversation (``Matchmaking``).
             spare = frozenset(
                 uuid.UUID(k) for k, n in shown.items() if n >= SHOWN_PER_MORNING
@@ -110,6 +113,7 @@ async def propose_once(
                 desk, member, what, now=now, card=other, steer=proposing(other),
                 push="dating_morning",
             ):
+                await profile_pushes.sent(redis, member.user_id, now)
                 journal(
                     "dating_morning", str(member.user_id), other=other.first_name, why=result.why
                 )
