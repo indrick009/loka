@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from loka.bounded_contexts.payment.domain.value_objects.mobile_operator import validation_hint
 from loka.shared.domain.pricing import FOUND_UNLOCK
 
 
@@ -115,12 +116,20 @@ def refused(language: str) -> str:
 def unlock_sent(phone: str) -> str:
     return (
         f"J'ai envoyé la demande de paiement de {FOUND_UNLOCK} au {phone}. Valide-la sur ton "
-        "téléphone : je te mets en relation dès que c'est fait."
+        "téléphone : je te mets en relation dès que c'est fait. " + validation_hint(phone)
     )
 
 
 def pay_or_not() -> str:
     return "Réponds PAYER pour être mis en relation (" + FOUND_UNLOCK + "), ou NON."
+
+
+def payment_number_other() -> str:
+    """He named an operator his WhatsApp number is not on."""
+    return (
+        "D'accord 🙏 Envoie-moi le numéro Mobile Money avec lequel tu veux payer "
+        "(6XX XX XX XX), et je lance la demande dessus."
+    )
 
 
 def payment_number_needed() -> str:

@@ -57,6 +57,7 @@ from loka.bounded_contexts.dating.domain.talk_reader import TalkReader
 from loka.bounded_contexts.dating.presentation import exact, notices, replies
 from loka.bounded_contexts.payment.application.unlock_contact import (
     NEEDS_NUMBER,
+    OTHER_NUMBER,
     UnlockContact,
     payer_answer,
 )
@@ -601,6 +602,8 @@ class DatingTurns:
             return say(exact.pay_or_not(), question=UNLOCK_KEY)
         if payer == NEEDS_NUMBER:
             return say(replies.payment_number_needed(), question=UNLOCK_KEY)
+        if payer == OTHER_NUMBER:
+            return say(replies.payment_number_other(), question=UNLOCK_KEY)
         if payer == "":
             return await self._close(turn, desk, replies.unlock_later())
         down = await self._unlock.down_for(payer, member.user_id)

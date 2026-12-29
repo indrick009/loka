@@ -27,6 +27,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from loka.bounded_contexts.conversation.application.ports import Exchange
 from loka.bounded_contexts.conversation.application.services.conversation_voice import (
@@ -146,6 +147,21 @@ class WhatsAppOutboundConsumer(ConsumerBase):
             enabled=whatsapp.stuck_guard_enabled,
             alert_phones=[p.strip() for p in whatsapp.alert_phones.split(",") if p.strip()],
         )
+        self._admins = {
+            "".join(c for c in p if c.isdigit()) for p in whatsapp.alert_phones.split(",")
+        }
+
+    async def _said_just_now(self, recipient: str, text: str) -> bool:
+        """The very same reply to this number less than a minute ago."""
+        digest = hashlib.sha256(text.strip().encode()).hexdigest()
+        key = f"outbound:last:{recipient}"
+        try:
+            if await self._redis.get(key) == digest:
+                return True
+            await self._redis.set(key, digest, ex=60)
+        except RedisError:
+            return False
+        return False
 
     async def stop(self) -> None:
         await super().stop()
@@ -280,6 +296,17 @@ class WhatsAppOutboundConsumer(ConsumerBase):
                     body, metadata, session_id, recipient, request, (UNSUPPORTED, thread)
                 )
             return
+        if (
+            metadata.get("intent") == "NOTIFY"
+            and session_id is not None
+            and "".join(c for c in recipient if c.isdigit()) not in self._admins
+            and await self._guard.held(session_id)
+        ):
+            # A reminder or a proposal idia sends on its own never reaches a
+            # member a person is looking after: ••0518, held at 10:49 on 28 Dec
+            # 2026, got Aimée's card at 12:42 and his answers went nowhere.
+            journal("notice_dropped_held", recipient, text=_optional_str(metadata, "text"))
+            return
         # A model-written sentence wins; the template is the fallback for the
         # deterministic path and for every deployment without an AI key.
         # A sticker or a photo sent alone has no caption: never the stock « C'est
@@ -304,6 +331,12 @@ class WhatsAppOutboundConsumer(ConsumerBase):
                 session_id=session_id,
                 user_id=_optional_uuid(body.get("actor_id")),
             )
+        if text and StuckGuard.watches(metadata) and await self._said_just_now(recipient, text):
+            # Two messages a few seconds apart (« Je dis ici à do », « Douala »)
+            # each got the same reply: Yvan read « Tu aimerais faire la
+            # connaissance de Nelie ? » twice in 3 s (28 Dec 2026, 10:28).
+            _logger.info("reply_dropped_said_just_now", session_id=str(session_id))
+            return
         if session_id is not None and StuckGuard.watches(metadata):
             if await self._guard.held(session_id):
                 # A reply written before the hold was set: the person released

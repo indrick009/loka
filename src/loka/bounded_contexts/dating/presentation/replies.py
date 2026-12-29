@@ -210,6 +210,14 @@ def unlock_failed() -> str:
     return "Le paiement n'a pas pu être lancé. Envoie un autre numéro Mobile Money."
 
 
+def payment_number_other() -> str:
+    """He named an operator his WhatsApp number is not on."""
+    return (
+        "D'accord 🙏 Envoie-moi le numéro Mobile Money avec lequel tu veux payer "
+        "(6XX XX XX XX), et je lance la demande dessus."
+    )
+
+
 def payment_number_needed() -> str:
     """His number is not MTN or Orange, the only ones Fapshi charges."""
     return (

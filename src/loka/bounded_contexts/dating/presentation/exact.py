@@ -5,6 +5,7 @@ legal rule. Never rewritten by the voice (``voiced=False``); skill
 from __future__ import annotations
 
 from loka.bounded_contexts.dating.domain.profile import Profile
+from loka.bounded_contexts.payment.domain.value_objects.mobile_operator import validation_hint
 from loka.shared.domain.pricing import DATING_UNLOCK, DATING_UNLOCK_SHOWN
 
 
@@ -45,7 +46,7 @@ def match(other: Profile, language: str) -> str:
 def unlock_sent(phone: str) -> str:
     return (
         f"J'ai envoyé la demande de paiement de {DATING_UNLOCK} au {phone}. Valide-la sur ton "
-        "téléphone : je t'envoie son numéro dès que c'est fait."
+        "téléphone : je t'envoie son numéro dès que c'est fait. " + validation_hint(phone)
     )
 
 

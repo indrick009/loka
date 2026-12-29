@@ -22,6 +22,35 @@ _ORANGE = (
 )
 
 
+# What a payer dials when the request does not show on his phone (owner,
+# 29 Dec 2026): it lists his pending payments.
+PENDING_CODES: dict[Operator, str] = {"ORANGE": "#150*50#", "MTN": "*126#"}
+
+
+def validation_hint(phone: str) -> str:
+    """The line that follows a payment request: the code for his operator."""
+    operator = operator_of(phone)
+    code = (
+        PENDING_CODES[operator]
+        if operator
+        else f"{PENDING_CODES['ORANGE']} (Orange) ou {PENDING_CODES['MTN']} (MTN)"
+    )
+    return (
+        f"Si rien ne s'affiche, tape {code} pour la valider. Le réseau est parfois lent : "
+        "si ça ne passe pas, dis-le-moi et on réessaie."
+    )
+
+
+def operator_named(text: str) -> Operator | None:
+    """The operator a member names in words (« j'ai seulement Orange Money »)."""
+    words = set(re.findall(r"[a-z]+", text.casefold()))
+    if words & {"orange", "om"}:
+        return "ORANGE"
+    if words & {"mtn", "momo"}:
+        return "MTN"
+    return None
+
+
 def local_number(phone: str) -> str | None:
     """The 9-digit Cameroon number, or ``None`` for any other number."""
     digits = re.sub(r"\D", "", phone or "")

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.domain.talk import MESSAGES_PER_PACK, PHOTOS_PER_PACK
+from loka.bounded_contexts.payment.domain.value_objects.mobile_operator import validation_hint
 from loka.shared.domain.pricing import DATING_PACK
 
 _DECIDE = "Quand tu es décidé(e), écris CONFIRMER si {name} te plaît, ou STOP pour arrêter."
@@ -163,7 +164,7 @@ def plus_requested(phone: str) -> str:
     return (
         f"J'ai envoyé la demande de {DATING_PACK} au {phone}. Valide-la sur ton téléphone : "
         "tes messages en plus arrivent dès que c'est fait. En attendant, tu peux "
-        "écrire CONFIRMER ou STOP."
+        "écrire CONFIRMER ou STOP. " + validation_hint(phone)
     )
 
 

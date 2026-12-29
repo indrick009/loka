@@ -15,6 +15,7 @@ from loka.bounded_contexts.payment.domain.contact_unlock import (
 from loka.bounded_contexts.payment.domain.value_objects.mobile_operator import (
     Operator,
     local_number,
+    operator_named,
     operator_of,
 )
 
@@ -22,6 +23,8 @@ _NO = ("non", "no", "pas maintenant", "plus tard", "annule")
 _YES = ("payer", "paye", "oui", "yes", "ok", "d'accord", "dac", "vas-y", "go")
 
 NEEDS_NUMBER = "needs-number"
+OTHER_NUMBER = "other-number"
+"""He named an operator his WhatsApp number is not on: ask that number."""
 """The member must send an MTN or Orange number: his own is neither, or the
 one he typed is neither (owner, 29 Dec 2026)."""
 
@@ -57,6 +60,11 @@ def payer_answer(text: str | None, own_phone: str) -> str | None:
         return f"+237{typed}" if operator_of(typed) else NEEDS_NUMBER
     if folded.startswith(_NO):
         return ""
+    named = operator_named(folded)
+    if named is not None:
+        # « J'ai seulement Orange Money » (Patrick, 28 Dec 2026) was read as
+        # nothing and answered « c'est noté »: it names the number to use.
+        return own_phone if operator_of(own_phone) == named else OTHER_NUMBER
     if folded.startswith(_YES):
         return own_phone if operator_of(own_phone) else NEEDS_NUMBER
     return None

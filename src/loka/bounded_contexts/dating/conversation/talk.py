@@ -43,6 +43,7 @@ from loka.bounded_contexts.dating.presentation import exact, notices, replies
 from loka.bounded_contexts.dating.presentation import talk as talk_texts
 from loka.bounded_contexts.payment.application.unlock_contact import (
     NEEDS_NUMBER,
+    OTHER_NUMBER,
     UnlockContact,
     payer_answer,
 )
@@ -565,10 +566,13 @@ class DatingTalk:
             return await self._reply(
                 turn, desk, talk, other, talk_texts.plus_offer(other), PLUS_KEY, voiced=False
             )
-        if payer == NEEDS_NUMBER:
-            return await self._reply(
-                turn, desk, talk, other, replies.payment_number_needed(), PLUS_KEY
+        if payer in (NEEDS_NUMBER, OTHER_NUMBER):
+            needed = (
+                replies.payment_number_needed()
+                if payer == NEEDS_NUMBER
+                else replies.payment_number_other()
             )
+            return await self._reply(turn, desk, talk, other, needed, PLUS_KEY)
         if payer == "":
             return await self._reply(turn, desk, talk, other, talk_texts.plus_declined(other))
         down = await self._unlock.down_for(payer, member.user_id)
