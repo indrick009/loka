@@ -42,6 +42,7 @@ from loka.bounded_contexts.dating.domain.matching import (
 )
 from loka.bounded_contexts.dating.domain.profile import AGE_NEAR, LOOKING, Profile
 from loka.bounded_contexts.dating.domain.profile_reader import ProfileReader
+from loka.bounded_contexts.dating.domain.rating import ladder
 from loka.bounded_contexts.dating.domain.store import DatingStore
 from loka.bounded_contexts.dating.domain.talk import CLOSED
 
@@ -58,7 +59,7 @@ async def ranked_for(
     """Everyone the member may still meet, best first: the pool is filtered in
     the database (``DatingStore.pool``), place and wishes scored here."""
     pool = await store.pool(member, matched_since=now - timedelta(days=MATCH_QUIET_DAYS))
-    return best_candidates(
+    ranked = best_candidates(
         member,
         pool,
         excluded=set(),
@@ -67,6 +68,12 @@ async def ranked_for(
         last_wrote=await store.last_wrote(),
         now=now,
     )
+    if member.sex != "FEMME":
+        return ranked
+    # A woman who says no sees idia propose better and better (owner, 29 Dec 2026).
+    recent = await store.recent_answers(member.profile_id, limit=1)
+    turned_down = recent[0][0] if recent and not recent[0][1] else None
+    return ladder(ranked, None if turned_down is None else turned_down.rating)
 
 
 async def pick(

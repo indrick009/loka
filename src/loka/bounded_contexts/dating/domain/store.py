@@ -62,6 +62,13 @@ class DatingStore(Protocol):
 
     async def members(self) -> list[Profile]: ...
 
+    async def rating_starts(self) -> dict[uuid.UUID, tuple[float | None, str]]:
+        """Per profile: the model's starting point and the photo it was for."""
+
+    async def update_rating(
+        self, profile_id: uuid.UUID, rating: float, start: float | None, photo: str
+    ) -> None: ...
+
     async def pool(self, member: Profile, *, matched_since: datetime) -> list[Profile]:
         """Who the member may still be shown, filtered in the database: the
         other sex, a photo, not answered by the member, not one who said no to

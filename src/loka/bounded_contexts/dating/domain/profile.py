@@ -50,6 +50,8 @@ class Profile:
     wishes: tuple[Wish, ...] = ()
     # The face of the photo as a vector (see ``faces``); empty until read.
     face: tuple[float, ...] = ()
+    # How much the other sex likes them, 1 to 5 (see ``rating``); never shown.
+    rating: float | None = None
 
     def all_traits(self) -> dict[str, str]:
         """The traits read, with what the profile itself says."""

@@ -44,6 +44,7 @@ def _profile(row: DatingProfileRow) -> Profile:
         traits={str(k): str(v) for k, v in (row.traits or {}).items()},
         wishes=tuple(w for w in (Wish.from_dict(raw) for raw in row.wishes or []) if w),
         face=tuple(float(x) for x in row.face or ()),
+        rating=row.rating,
         created_at=row.created_at,
     )
 
@@ -240,6 +241,22 @@ class SqlAlchemyDatingStore:
         row = await self._row_of(user_id)
         if row is not None:
             row.age_min, row.age_max = low, high
+            await self._session.flush()
+
+    async def rating_starts(self) -> dict[uuid.UUID, tuple[float | None, str]]:
+        rows = await self._session.execute(
+            select(
+                DatingProfileRow.id, DatingProfileRow.rating_start, DatingProfileRow.rating_photo
+            )
+        )
+        return {pid: (start, photo or "") for pid, start, photo in rows.all()}
+
+    async def update_rating(
+        self, profile_id: uuid.UUID, rating: float, start: float | None, photo: str
+    ) -> None:
+        row = await self._session.get(DatingProfileRow, profile_id)
+        if row is not None:
+            row.rating, row.rating_start, row.rating_photo = rating, start, photo
             await self._session.flush()
 
     async def members(self) -> list[Profile]:

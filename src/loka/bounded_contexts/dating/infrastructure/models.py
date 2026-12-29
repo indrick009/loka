@@ -33,6 +33,11 @@ class DatingProfileRow(Base):
     traits: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False, default=dict)
     wishes: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False, default=list)
     face: Mapped[list[float]] = mapped_column(JSONB, nullable=False, default=list)
+    # How much the other sex likes this profile, 1 to 5 (see ``domain.rating``);
+    # the model's starting point and the photo it was given for.
+    rating: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rating_start: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rating_photo: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     seeking: Mapped[str | None] = mapped_column(String(8), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
