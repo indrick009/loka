@@ -45,7 +45,6 @@ from loka.bounded_contexts.payment.application.unlock_contact import (
     NEEDS_NUMBER,
     OTHER_NUMBER,
     UnlockContact,
-    payer_answer,
 )
 from loka.bounded_contexts.payment.domain.contact_unlock import DATING_PLUS
 from loka.shared.infrastructure.conversation_log import journal
@@ -561,7 +560,7 @@ class DatingTalk:
         """The the fee for another pack of messages and photos."""
         if self._unlock is None:
             return await self._reply(turn, desk, talk, other, talk_texts.plus_unavailable(other))
-        payer = payer_answer(turn.text, turn.session.phone.e164)
+        payer = await self._unlock.payer(turn.text, turn.session.phone.e164, member.user_id)
         if payer is None:
             return await self._reply(
                 turn, desk, talk, other, talk_texts.plus_offer(other), PLUS_KEY, voiced=False

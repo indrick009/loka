@@ -59,7 +59,6 @@ from loka.bounded_contexts.payment.application.unlock_contact import (
     NEEDS_NUMBER,
     OTHER_NUMBER,
     UnlockContact,
-    payer_answer,
 )
 from loka.bounded_contexts.payment.domain.contact_unlock import DATING as DATING_PURPOSE
 from loka.shared.infrastructure.conversation_log import journal
@@ -599,7 +598,7 @@ class DatingTurns:
         if member.sex == "FEMME":
             # Only the man unlocks for now: she is never asked to pay.
             return await self._close(turn, desk, notices.match_waiting(other, turn.language))
-        payer = payer_answer(turn.text, turn.session.phone.e164)
+        payer = await self._unlock.payer(turn.text, turn.session.phone.e164, member.user_id)
         if payer is None:
             return say(exact.pay_or_not(), question=UNLOCK_KEY)
         if payer == NEEDS_NUMBER:

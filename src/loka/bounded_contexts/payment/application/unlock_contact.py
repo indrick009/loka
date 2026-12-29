@@ -20,7 +20,8 @@ from loka.bounded_contexts.payment.domain.value_objects.mobile_operator import (
 )
 
 _NO = ("non", "no", "pas maintenant", "plus tard", "annule")
-_YES = ("payer", "paye", "oui", "yes", "ok", "d'accord", "dac", "vas-y", "go")
+# « Payé » was not understood (Bérenger, 29 Dec 2026).
+_YES = ("payer", "paye", "payé", "oui", "yes", "ok", "d'accord", "dac", "vas-y", "go")
 
 NEEDS_NUMBER = "needs-number"
 OTHER_NUMBER = "other-number"
@@ -47,6 +48,12 @@ class OperatorSwitch(Protocol):
     async def is_down(self, operator: str) -> bool: ...
 
     async def remember(self, operator: str, user_id: uuid.UUID) -> None: ...
+
+    async def payer_number(self, user_id: uuid.UUID) -> str | None:
+        """The number this member last chose to pay with, when not his own."""
+        ...
+
+    async def keep_payer_number(self, user_id: uuid.UUID, phone: str) -> None: ...
 
 
 def payer_answer(text: str | None, own_phone: str) -> str | None:
@@ -77,6 +84,21 @@ class UnlockContact:
         self._payments = payments
         self._store = store
         self._switch = switch
+
+    async def payer(self, text: str | None, own_phone: str, user_id: uuid.UUID) -> str | None:
+        """``payer_answer``, with the number the member chose before in place of
+        his WhatsApp one. Patrick gave his Orange number, was told Orange was
+        down, and PAYER the next day would have charged his MTN line again
+        (29 Dec 2026)."""
+        chosen = await self._switch.payer_number(user_id) if self._switch else None
+        usual = chosen or own_phone
+        answer = payer_answer(text, usual)
+        if answer == OTHER_NUMBER and chosen is not None:
+            # He names the operator of his own line, not of the number kept.
+            answer = payer_answer(text, own_phone)
+        if self._switch is not None and answer and answer.startswith("+") and answer != usual:
+            await self._switch.keep_payer_number(user_id, answer)
+        return answer
 
     async def down_for(self, payer_phone: str, payer_user_id: uuid.UUID) -> Operator | None:
         """The operator of this number when the owner marked it unavailable; the

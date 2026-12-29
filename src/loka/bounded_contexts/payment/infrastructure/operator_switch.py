@@ -27,6 +27,10 @@ def waiting_key(operator: str) -> str:
     return f"payments:operators:waiting:{operator}"
 
 
+def payer_key(user_id: uuid.UUID) -> str:
+    return f"payments:payer_number:{user_id}"
+
+
 def _client(url: str) -> Redis:
     if url not in _clients:
         _clients[url] = Redis.from_url(
@@ -51,3 +55,18 @@ class RedisOperatorSwitch:
             await _client(self._url).sadd(waiting_key(operator), str(user_id))
         except RedisError as exc:
             _logger.warning("operator_waiting_not_saved", error=str(exc))
+
+    async def payer_number(self, user_id: uuid.UUID) -> str | None:
+        """Unreadable, the member's WhatsApp number is used, as before."""
+        try:
+            kept = await _client(self._url).get(payer_key(user_id))
+        except RedisError as exc:
+            _logger.warning("payer_number_unreadable", error=str(exc))
+            return None
+        return str(kept) if kept else None
+
+    async def keep_payer_number(self, user_id: uuid.UUID, phone: str) -> None:
+        try:
+            await _client(self._url).set(payer_key(user_id), phone)
+        except RedisError as exc:
+            _logger.warning("payer_number_not_saved", error=str(exc))

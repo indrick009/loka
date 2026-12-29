@@ -29,7 +29,6 @@ from loka.bounded_contexts.payment.application.unlock_contact import (
     NEEDS_NUMBER,
     OTHER_NUMBER,
     UnlockContact,
-    payer_answer,
 )
 from loka.bounded_contexts.payment.domain.contact_unlock import FOUND as FOUND_PURPOSE
 
@@ -203,7 +202,9 @@ class FoundTurns:
         )
         if claim is None or claim.status != VALIDATED or declaration is None or not self._unlock:
             return say(texts.proof_received(turn.language))
-        payer = payer_answer(turn.text, turn.session.phone.e164)
+        payer = await self._unlock.payer(
+            turn.text, turn.session.phone.e164, claim.owner_user_id
+        )
         if payer is None:
             return say(texts.pay_or_not(), question=UNLOCK_KEY)
         if payer == NEEDS_NUMBER:
