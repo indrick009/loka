@@ -37,16 +37,45 @@ _ALERT_LINES = 6
 def report_hint(language: str | None) -> str:
     """Said once a request is under way — a lodging, a meal, a ticket, a person.
 
-    Never in the welcome: nobody comes to idia to complain.
+    Never in the welcome: nobody comes to idia to complain. Said as a « si un
+    jour », not an instruction: « (écris « réclamation ») » was read as a step
+    to do, and members wrote « Réclamation » then « Non » (29 Dec 2026).
     """
     if _english(language):
-        return "If anything goes wrong or someone behaves badly, please tell me (write « report »)."
-    return "Au moindre problème ou abus, merci de nous le signaler (écris « réclamation »)."
+        return (
+            "If one day something goes wrong with someone idia put you in touch with "
+            "(a scam, abuse), just write « report » and the team will look into it."
+        )
+    return (
+        "Si un jour tu as un souci avec quelqu'un qu'idia t'a présenté (arnaque, abus), "
+        "écris simplement « réclamation » : l'équipe s'en occupe."
+    )
 
 
 def is_complaint(text: str) -> bool:
     folded = fold(text)
     return bool(_COMPLAINT.search(folded)) and not _FOUND.search(folded)
+
+
+_NOTHING = re.compile(
+    r"^(non|no|nope|rien|aucun\w*|pas de (?:probleme|souci)|c\W?est bon|ok|okay|d\W?accord|"
+    r"erreur|par erreur|je me suis trompe\w*|laisse|laisse tomber|annule\w*|nothing|"
+    r"never ?mind|mistake)[ .!]*$"
+)
+
+
+def withdraws(text: str) -> bool:
+    """« Non », « rien », « c'est bon »: asked what happened, nothing did."""
+    return bool(_NOTHING.match(fold(text).strip()))
+
+
+def withdrawn(language: str | None) -> str:
+    if _english(language):
+        return "All right, no problem 🙏 Nothing was sent to the team. Carry on whenever you like."
+    return (
+        "D'accord, pas de souci 🙏 Rien n'a été transmis à l'équipe. "
+        "On continue quand tu veux."
+    )
 
 
 def is_detailed(text: str) -> bool:

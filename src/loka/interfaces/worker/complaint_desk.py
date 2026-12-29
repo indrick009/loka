@@ -95,6 +95,21 @@ class ComplaintDesk:
             session.language = language_of(text, session.language)
             report = await self._report(uow, pending)
 
+            if (
+                report is not None
+                and pending.get("state") == _ASKING
+                and not media
+                and complaints.withdraws(text)
+            ):
+                # Asked « raconte-moi », he says « Non »: no report, no alert
+                # (R-D5B85D, « Réclamation » then « Non », 29 Dec 2026).
+                await uow.session.delete(report)
+                await self._close(session_id)
+                self._say(uow, session, complaints.withdrawn(session.language), now)
+                await inbound.mark_processed(message_id)
+                await uow.commit()
+                journal("complaint_withdrawn", session.phone.e164)
+                return True
             if report is not None and pending.get("state") == _ASKING and (text or media):
                 self._add(report, text, media, now)
                 await self._file(uow, session, report, now)
