@@ -17,6 +17,8 @@ from loka.bounded_contexts.conversation.infrastructure.adapters.redis_holds impo
     RedisConversationHolds,
 )
 from loka.bounded_contexts.payment.infrastructure.operator_switch import DOWN_KEY, waiting_key
+from loka.interfaces.worker.maintenance_desk import PENDING_KEY
+from loka.shared.infrastructure import ai_health
 
 _FIGURES = {
     "inscrits": "select count(*) from users",
@@ -119,4 +121,15 @@ async def payments(session: AsyncSession, redis: Redis) -> dict[str, Any]:
         ],
         "down": down,
         "waiting": waiting,
+    }
+
+
+async def ai_state(redis: Redis) -> dict[str, Any]:
+    """« IA indisponible » since when, and what waits for it (``ai_health``)."""
+    since = await redis.get(ai_health.DOWN_KEY)
+    kept = [str(entry) for entry in await redis.lrange(PENDING_KEY, 0, -1)]
+    return {
+        "down_since": since or None,
+        "waiting_messages": len(kept),
+        "waiting_members": len({entry.partition(" ")[2] for entry in kept}),
     }

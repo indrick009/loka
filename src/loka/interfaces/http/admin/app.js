@@ -36,7 +36,7 @@ async function api(path, body) {
 
 // --- login ---------------------------------------------------------------
 function showLogin() { $("app").classList.add("hidden"); $("login").classList.remove("hidden"); }
-function showApp() { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); open("overview"); }
+function showApp() { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); open("overview"); loadAi(); }
 
 $("ask").onclick = async () => {
   try { $("loginmsg").textContent = (await api("code", { phone: $("phone").value })).message; }
@@ -70,6 +70,27 @@ async function loadOverview() {
     grid.append(el("div", { class: "tile" }, el("div", { class: "n" }, String(data[key] ?? "–")), el("div", { class: "l" }, label)));
   $("overview").replaceChildren(grid);
 }
+
+// --- IA indisponible -----------------------------------------------------
+// Shown while the worker keeps the members' messages because the AI fails.
+async function loadAi() {
+  const box = $("aibanner");
+  let state;
+  try { state = await api("ai"); } catch { return; }
+  if (!state.down_since) { box.classList.add("hidden"); return; }
+  const restore = el("button", { class: "act danger", onclick: async () => {
+    restore.disabled = true;
+    restore.textContent = "Test de l'IA…";
+    try { toast((await api("ai/restore", {})).message); } catch (e) { toast(e.message); }
+    await loadAi();
+  } }, "IA rétablie");
+  box.replaceChildren(
+    el("b", {}, "IA indisponible depuis " + when(state.down_since) + " · " +
+      state.waiting_messages + " message(s) de " + state.waiting_members + " membre(s) en attente"),
+    restore);
+  box.classList.remove("hidden");
+}
+setInterval(() => { if (!$("app").classList.contains("hidden")) loadAi(); }, 30000);
 
 // --- conversations -------------------------------------------------------
 let current = null;

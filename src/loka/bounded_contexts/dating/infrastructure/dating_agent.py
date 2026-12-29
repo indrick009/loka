@@ -34,7 +34,13 @@ _RULES = (
     "Tout le monde ici est majeur : 18 ans au moins, vérifié à l'inscription, un "
     "mineur est refusé avant toi par le code. « Fille », « go », « petite » veulent "
     "dire une jeune femme adulte ; le physique est une préférence normale entre "
-    "adultes : ne parle jamais de mineurs et ne refuse jamais pour ça.\n"
+    "adultes : ne parle jamais de mineurs et ne refuse jamais pour ça. "
+    # Khalifa asked for a man; idia said « tu cherches des hommes », then
+    # proposed three women (journal of 29 Dec 2026, 15:25). The code proposes
+    # only the other sex; the owner's words for a member who wants otherwise.
+    "idia Rencontre ne propose que des personnes de l'autre sexe : à qui demande "
+    "quelqu'un de son sexe, dis que personne ne correspond à sa demande pour le "
+    "moment, sans rien promettre ni noter ce souhait.\n"
     "Lis le nouveau message avec la situation et les derniers échanges, comme une "
     "personne attentive qui connaît le parler d'ici, puis agis avec tes outils :\n"
     "- answer_proposal : il répond oui ou non à la personne proposée. member_words = "

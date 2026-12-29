@@ -130,7 +130,9 @@ def _reason_in(text: str) -> str | None:
 # a man of 33 (journal of 28 Dec 2026, 10:09 and 10:37).
 _SOUGHT_FIELDS = frozenset({"ages", "looking"})
 _OWN_FIELDS = ("age", "sex", "first_name")
-_AN_AGE = re.compile(r"\b(1[89]|[2-9]\d)\b")
+# No word boundary after the digits: « A partir de 19ans jusqu'à 30ans » was
+# missed, and the age sought was asked three times (journal of 29 Dec 2026, 14:16).
+_AN_AGE = re.compile(r"(?<!\d)(1[89]|[2-9]\d)(?!\d)")
 
 
 def _sought_only(turn: PlugTurn, known: dict[str, object]) -> dict[str, object]:

@@ -200,3 +200,13 @@ async def service(body: Switch, _: Change, container: Box) -> dict[str, str]:
     if not await actions.switch_service(container.database, body.key, active=body.active):
         raise HTTPException(404, "service inconnu")
     return {"message": "ok"}
+
+
+@router.get("/api/ai")
+async def ai(_: Admin, container: Box) -> dict[str, Any]:
+    return await queries.ai_state(_redis(container))
+
+
+@router.post("/api/ai/restore")
+async def ai_restore(_: Change, container: Box) -> dict[str, str]:
+    return {"message": await actions.restore_ai(_redis(container), container.settings)}

@@ -15,6 +15,7 @@ from redis.asyncio import Redis
 from loka.bounded_contexts.conversation.infrastructure.composition import validate_ai_settings
 from loka.interfaces.worker.maintenance_desk import replay_forever
 from loka.interfaces.workers import (
+    ai_watch,
     booking_payments,
     dating_morning,
     dating_nudges,
@@ -108,6 +109,11 @@ async def run() -> None:
         openrouter_watch.watch_forever(database, settings), name="openrouter-watch"
     )
 
+    # The AI stops answering: the messages are kept until « IA rétablie ».
+    ai_watch_task = asyncio.create_task(
+        ai_watch.watch_forever(database, settings), name="ai-watch"
+    )
+
     # Whoever waits on a silent match is offered other profiles.
     nudges_task = asyncio.create_task(
         dating_nudges.sweep_forever(database, settings), name="dating-nudges"
@@ -130,6 +136,7 @@ async def run() -> None:
             menu_task,
             maintenance_task,
             openrouter_task,
+            ai_watch_task,
             nudges_task,
             morning_task,
         ):

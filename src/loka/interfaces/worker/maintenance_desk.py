@@ -14,6 +14,11 @@ photo or video and the last written message — the thread gives the model the
 rest, and five « ?? » do not get five answers. The admin numbers go through,
 to test.
 
+« IA indisponible » (``shared/infrastructure/ai_health``) keeps the messages
+the same way, switched on by the worker when the model calls keep failing and
+off from the dashboard, but says nothing to the member (owner, 29 Dec 2026:
+« rien du tout »).
+
 A desk that cannot read Redis lets the message through.
 """
 
@@ -40,6 +45,7 @@ from loka.bounded_contexts.conversation.infrastructure.persistence.inbound_messa
 from loka.bounded_contexts.conversation.infrastructure.persistence.messaging_models import (
     InboundMessageRow,
 )
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import Settings
 from loka.shared.infrastructure.conversation_log import journal
@@ -59,8 +65,9 @@ _TEXT = {
 
 
 async def under_maintenance(redis: Redis) -> bool:
+    """Maintenance by hand, or the AI unavailable: messages are kept either way."""
     try:
-        return bool(await redis.exists(SWITCH_KEY))
+        return bool(await redis.exists(SWITCH_KEY, ai_health.DOWN_KEY))
     except Exception as exc:  # see the module docstring
         _logger.warning("maintenance_switch_unreadable", error=type(exc).__name__)
         return False
@@ -101,7 +108,7 @@ class MaintenanceDesk:
             told = await self._redis.set(
                 _TOLD_KEY.format(session=session_id), "1", ex=TOLD_FOR_SECONDS, nx=True
             )
-            if is_closing(message.text) or not told:
+            if is_closing(message.text) or not told or not await self._redis.exists(SWITCH_KEY):
                 journal("maintenance", phone, told=False)
                 return True
             now = datetime.now(UTC)

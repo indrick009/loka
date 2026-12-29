@@ -17,6 +17,7 @@ from pydantic_ai import Agent
 from pydantic_ai.usage import UsageLimits
 
 from loka.bounded_contexts.ai.infrastructure.agent.models import cached, openrouter_model
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.ai_usage import RecordUsage
 from loka.shared.infrastructure.config.settings import AISettings
 from loka.shared.infrastructure.logging import get_logger
@@ -75,7 +76,9 @@ async def run_agent(
         result = await agent.run(prompt, deps=deps, usage_limits=limits)
     except Exception as exc:  # the caller answers with its fallback
         _logger.warning(f"{name}_agent_failed", error=type(exc).__name__, detail=str(exc)[:200])
+        ai_health.failed(exc)
         return None
+    ai_health.answered()
     usage = result.usage() if callable(result.usage) else result.usage
     latency = int((time.monotonic() - started) * 1000)
     run = AgentRun(

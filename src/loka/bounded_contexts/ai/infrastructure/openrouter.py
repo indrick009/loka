@@ -24,6 +24,7 @@ from loka.bounded_contexts.ai.domain.ai_provider import (
     Prompt,
 )
 from loka.shared.domain.errors import ExternalServiceUnavailable, RateLimited
+from loka.shared.infrastructure import ai_health
 from loka.shared.infrastructure.config.settings import AISettings
 from loka.shared.infrastructure.logging import get_logger
 
@@ -144,9 +145,12 @@ class OpenRouterIntentModel:
                 error_type=type(exc).__name__,
                 model=model,
             )
+            ai_health.failed()
             return None
 
         latency_ms = int((time.monotonic() - started) * 1000)
+        if response.status_code == 429 or response.status_code in RETRYABLE_STATUS:
+            ai_health.failed()
         if response.status_code == 429:
             # Raised, not swallowed: a rate limit means the caller must slow
             # down. Swallowing it would turn "we are being throttled" into a
@@ -171,6 +175,7 @@ class OpenRouterIntentModel:
             )
 
         content, usage = self._read(response, model=model)
+        ai_health.answered()
         return model, content, usage, latency_ms
 
     def _client_for(self) -> httpx.AsyncClient:

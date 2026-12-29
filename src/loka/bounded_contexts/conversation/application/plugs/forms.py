@@ -133,6 +133,12 @@ def ask_field(
             # 33ans » to the name question got « Bienvenue… dis-moi ton
             # prénom… » twice, then a hold (replay of 3 Dec 2026). The model's
             # sentence, which took the ages and asked the name, may answer.
+            # Not the first sentence again either, even when the voice cannot
+            # restate it: Khalifa got « Dis-moi l'âge… » three times in an AI
+            # outage (journal of 29 Dec 2026, 15:13 to 15:18).
+            asked = _STILL.get(lang, _STILL["fr"]).format(
+                items=_listed([item.named(lang) for item in group], lang)
+            )
             outcome = say(asked, question=key, step=step)
             return replace(outcome, asks=field.name)
         lead = (field.lead or {}).get(lang) or (field.lead or {}).get("fr") or ""
@@ -151,6 +157,10 @@ def ask_field(
 
 
 _TOGETHER = {"fr": "Dis-moi {items} 🙂", "en": "Tell me {items} 🙂"}
+_STILL = {
+    "fr": "Il me manque encore {items} 🙂",
+    "en": "I still need {items} 🙂",
+}
 _AND = {"fr": "et", "en": "and"}
 
 
