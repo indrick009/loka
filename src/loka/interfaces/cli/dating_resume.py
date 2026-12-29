@@ -56,6 +56,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
 )
 from loka.bounded_contexts.dating.conversation.ranking import proposing
 from loka.bounded_contexts.dating.conversation.spec import DATING
+from loka.bounded_contexts.dating.domain.matching import suits
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.infrastructure.models import (
     DatingAnswerRow,
@@ -260,7 +261,11 @@ async def _step_of(
     proposed = await store.profile(uuid.UUID(raw)) if owed and isinstance(raw, str) else None
     if proposed is not None and question == UNLOCK_KEY:
         # A match waiting for its unlock: the amount goes out exactly.
-        line = f"Ton match avec {proposed.first_name} t'attend toujours 💛"
+        # Owner, 29 Dec 2026: the other person's enthusiasm, then « on finalise ? ».
+        line = (
+            f"{proposed.first_name} t'a dit oui et a hâte de te rencontrer 💛 "
+            "On finalise ?"
+        )
         return Step(
             user_id, phone, f"déblocage: {proposed.first_name}", [line],
             exact=exact.match(proposed, "fr"), member=member, steer=_back_to(context),
@@ -279,7 +284,7 @@ async def _step_of(
             "quand tu veux, je lui transmets."
         )
         return Step(user_id, phone, f"discussion: {other.first_name}", [line], member=member)
-    if proposed is not None and question == LIKE_KEY and member.could_meet(proposed):
+    if proposed is not None and question == LIKE_KEY and suits(member, proposed):
         return Step(
             user_id, phone, f"oui/non dû: {proposed.first_name}",
             [notices.still_awaits(proposed)], member=member, steer=_back_to(context),
@@ -288,7 +293,7 @@ async def _step_of(
         return None
     if (
         waiting is not None
-        and member.could_meet(waiting)
+        and suits(member, waiting)
         and not await store.in_relation(waiting.user_id)
     ):
         said = f"{notices.someone_waits()} {notices.proposal(waiting, 'fr')}"
@@ -298,7 +303,16 @@ async def _step_of(
         )
     ranked = await ranked_for(store, member, now=now)
     if not ranked:
-        return None
+        if not (dating and question == LIKE_KEY):
+            return None
+        # The person shown no longer fits and nobody else does: that question is
+        # closed, or the « oui » to « on continue ? » is taken for a yes to them.
+        return Step(
+            user_id, phone, "on continue",
+            ["Bonjour ! Je suis là si tu veux qu'on continue tes rencontres : on continue ?"],
+            member=member,
+            steer=Steer(FlowName.DATING_PROFILE, FlowStep.PUBLISHED, None),
+        )
     other, _, why = await pick(store, judge, member, ranked, refusals)
     said = f"{notices.morning_hello()} {notices.proposal(other, 'fr')}"
     return Step(

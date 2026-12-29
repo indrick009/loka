@@ -25,6 +25,7 @@ from loka.bounded_contexts.dating.application.results import Proposed
 from loka.bounded_contexts.dating.conversation.keys import PROPOSED_KEY
 from loka.bounded_contexts.dating.conversation.ranking import proposing
 from loka.bounded_contexts.dating.conversation.turns import DatingTurns
+from loka.bounded_contexts.dating.domain.matching import suits
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
 from loka.bounded_contexts.dating.presentation import notices
@@ -103,7 +104,7 @@ async def _silent_side(
         # One person at a time: a second proposal would take the first one's place.
         if sid in asked or await redis.exists(_ASKED_KEY.format(silent=sid)):
             continue
-        if await store.open_talk_of(silent.profile_id) is not None:
+        if not suits(silent, waiting) or await store.open_talk_of(silent.profile_id) is not None:
             continue
         key = _ASK_KEY.format(silent=sid, waiting=waiting.profile_id)
         if await redis.exists(key):

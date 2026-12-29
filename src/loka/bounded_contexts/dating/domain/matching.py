@@ -184,6 +184,13 @@ def tastes_of(
     }
 
 
+def suits(member: Profile, other: Profile) -> bool:
+    """Whether ``other`` may still be shown: a person proposed earlier can stop
+    fitting once a profile is read again. Told « Serena attend ta réponse », a
+    member said yes and heard she did not fit (bench of 29 Dec 2026)."""
+    return member.could_meet(other) and wishes_fit(member, other)[0]
+
+
 def wishes_fit(a: Profile, b: Profile) -> tuple[bool, float]:
     """Both ways: each one's wishes against what the other is."""
     kept_a, score_a = fit(a.all_wishes(), b.all_traits())

@@ -115,6 +115,11 @@ class SessionStatus(StrEnum):
     ABANDONED = "ABANDONED"
 
 
+# Who someone is does not go stale like a search: a profile begun in November
+# was asked again from the first name at the end of December (29 Dec 2026).
+_LASTING_TASKS = {FlowName.DATING_PROFILE: timedelta(days=180)}
+
+
 class ConversationSession(AggregateRoot):
     __slots__ = (
         "assigned_property_id",
@@ -302,7 +307,8 @@ class ConversationSession(AggregateRoot):
         except ValueError:
             return {}
         facts = last.get("facts")
-        if ensure_utc(now) - ended > TASK_RESUME_WINDOW or not isinstance(facts, dict):
+        window = _LASTING_TASKS.get(flow, TASK_RESUME_WINDOW)
+        if ensure_utc(now) - ended > window or not isinstance(facts, dict):
             return {}
         return {k: v for k, v in facts.items() if not str(k).startswith("_")}
 
