@@ -123,11 +123,10 @@ services:
     ports:
       # Loopback only: reachable via SSH tunnel, invisible to other apps.
       - "127.0.0.1:18080:8000"
-    networks:
-      # « edge » is the server's Caddy network: it serves only /admin at
-      # idia.enkofarm.tech (the dashboard, 29 Dec 2026).
-      - default
-      - edge
+      # For the server's Caddy, which serves only /admin at idia.enkofarm.tech
+      # (the dashboard, 29 Dec 2026). Never join the api to Caddy's network:
+      # its « postgres » and « redis » belong to another project.
+      - "172.16.1.1:18081:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -235,11 +234,6 @@ services:
     depends_on:
       - webhook-filter
     restart: unless-stopped
-
-networks:
-  edge:
-    external: true
-    name: deploy_default
 
 volumes:
   postgres-data:
