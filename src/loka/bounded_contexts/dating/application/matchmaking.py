@@ -38,9 +38,10 @@ from loka.bounded_contexts.dating.domain.matching import (
     appeal,
     best_candidates,
     is_active,
+    is_present,
     tastes_of,
 )
-from loka.bounded_contexts.dating.domain.profile import AGE_NEAR, LOOKING, Profile
+from loka.bounded_contexts.dating.domain.profile import AGE_NEAR, LOOKING, PAUSED, Profile
 from loka.bounded_contexts.dating.domain.profile_reader import ProfileReader
 from loka.bounded_contexts.dating.domain.rating import ladder
 from loka.bounded_contexts.dating.domain.store import DatingStore
@@ -57,15 +58,27 @@ async def ranked_for(
     store: DatingStore, member: Profile, *, now: datetime
 ) -> list[tuple[Profile, float]]:
     """Everyone the member may still meet, best first: the pool is filtered in
-    the database (``DatingStore.pool``), place and wishes scored here."""
-    pool = await store.pool(member, matched_since=now - timedelta(days=MATCH_QUIET_DAYS))
+    the database (``DatingStore.pool``), place and wishes scored here. Nobody
+    on a pause, nor silent for long unless they already said yes to the member."""
+    wrote = await store.last_wrote()
+    pool = [
+        other
+        for other in await store.pool(
+            member, matched_since=now - timedelta(days=MATCH_QUIET_DAYS)
+        )
+        if not other.paused
+        and (
+            is_present(wrote.get(other.user_id), now)
+            or await store.likes(other.profile_id, member.profile_id)
+        )
+    ]
     ranked = best_candidates(
         member,
         pool,
         excluded=set(),
         refusals=await store.refusals(),
         tastes=tastes_of(await store.members(), await store.all_answers()),
-        last_wrote=await store.last_wrote(),
+        last_wrote=wrote,
         now=now,
     )
     if member.sex != "FEMME":
@@ -182,11 +195,8 @@ class Matchmaking:
             return Proposed(other, why, score)
         seen = await self._store.answered(member.profile_id)
         anywhere = replace(member, looking=("PEU_IMPORTE",))
-        since = now - timedelta(days=MATCH_QUIET_DAYS)
         wider = "PEU_IMPORTE" not in member.looking and bool(
-            best_candidates(
-                anywhere, await self._store.pool(member, matched_since=since), excluded=set()
-            )
+            await ranked_for(self._store, anywhere, now=now)
         )
         return NobodyLeft(await self.standing(member), seen_any=bool(seen), wider_place_helps=wider)
 
@@ -309,6 +319,14 @@ class Matchmaking:
             return None
         await self._store.update_looking(member.user_id, wanted)
         return replace(member, looking=wanted)
+
+    async def pause(self, member: Profile, paused: bool) -> Profile:
+        """No more profiles, or again: the profile itself is kept."""
+        traits = {k: v for k, v in member.traits.items() if k != PAUSED}
+        if paused:
+            traits[PAUSED] = "1"
+        await self._store.update_attributes(member.user_id, traits, member.wishes)
+        return replace(member, traits=traits)
 
     async def withdraw(self, member: Profile) -> None:
         talk = await self._store.open_talk_of(member.profile_id)

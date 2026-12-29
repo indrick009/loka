@@ -19,6 +19,8 @@ from loka.shared.domain.knowledge.market import normalize
 AGE_NEAR = "age_proche"
 
 ADULT_AGE = 18
+# A private mark among the traits, like the questions already asked.
+PAUSED = "_paused"
 SEXES = ("HOMME", "FEMME")
 # Where a member looks for love. Several may be chosen; "PEU_IMPORTE" is all.
 LOOKING = ("QUARTIER", "VILLE", "PAYS", "ETRANGER", "PEU_IMPORTE")
@@ -52,6 +54,12 @@ class Profile:
     face: tuple[float, ...] = ()
     # How much the other sex likes them, 1 to 5 (see ``rating``); never shown.
     rating: float | None = None
+
+    @property
+    def paused(self) -> bool:
+        """Asked for no more profiles, and kept theirs: idia proposes them nobody,
+        nor them to anybody, until they ask again (see ``PAUSED``)."""
+        return self.traits.get(PAUSED) == "1"
 
     def all_traits(self) -> dict[str, str]:
         """The traits read, with what the profile itself says."""

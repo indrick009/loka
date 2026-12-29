@@ -73,6 +73,11 @@ _RULES = (
     "Une ville précise "
     "(« uniquement Bafoussam ») est un souhait, avec set_looking [\"PEU_IMPORTE\"].\n"
     f"- set_looking : où chercher, parmi {', '.join(LOOKING)}.\n"
+    "- stop_proposals : il ne veut plus qu'on lui propose personne (« ne me propose "
+    "plus », « je ne suis plus intéressée par aucun prétendant », « je ne veux plus "
+    "personne », « ne m'écris plus »). member_words = ses mots exacts. Jamais next_person "
+    "après. Un non à la seule personne proposée (« je ne suis pas intéressé », « elle ne "
+    "me plaît pas ») reste answer_proposal.\n"
     "- withdraw : il demande clairement de supprimer son profil.\n"
     "- send_sticker : rarement, un sticker qui va avec le moment, seulement s'il "
     "écrit sur un ton familier ; jamais avec un paiement ni à la place d'une réponse.\n"
@@ -245,6 +250,12 @@ def _register(agent: Agent[_Deps, str]) -> None:
         """Where to look: QUARTIER, VILLE, PAYS, ETRANGER or PEU_IMPORTE."""
         async with ctx.deps.lock:
             return await ctx.deps.actions.set_looking(places)
+
+    @agent.tool
+    async def stop_proposals(ctx: RunContext[_Deps], member_words: str) -> dict[str, Any]:
+        """Send him no more profiles, his own kept; member_words = his exact words."""
+        async with ctx.deps.lock:
+            return await ctx.deps.actions.stop_proposals(member_words)
 
     @agent.tool
     async def withdraw(ctx: RunContext[_Deps], member_words: str) -> dict[str, Any]:

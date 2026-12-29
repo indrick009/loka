@@ -104,7 +104,9 @@ async def _silent_side(
         # One person at a time: a second proposal would take the first one's place.
         if sid in asked or await redis.exists(_ASKED_KEY.format(silent=sid)):
             continue
-        if not suits(silent, waiting) or await store.open_talk_of(silent.profile_id) is not None:
+        if silent.paused or not suits(silent, waiting):
+            continue
+        if await store.open_talk_of(silent.profile_id) is not None:
             continue
         key = _ASK_KEY.format(silent=sid, waiting=waiting.profile_id)
         if await redis.exists(key):
@@ -139,7 +141,7 @@ async def _may_be_told(
     """The rules a nudge meets before it goes, read before the matchmaker's
     model is asked: nine members it could not write to were compared again
     every 15 minutes, all day (audit of 29 Dec 2026)."""
-    if await redis.exists(key):
+    if member.paused or await redis.exists(key):
         return False
     if await store.matched_since(member.profile_id, now - timedelta(days=MATCH_QUIET_DAYS)):
         return False
@@ -207,7 +209,10 @@ async def nudge_once(
                 continue
             key = _TALK_KEY.format(talk=talk.talk_id, side=waiter.profile_id, at=waiter.last_at)
             text = notices.still_waiting_talk(
-                them, confirmed=waiter.confirmed, wanted=member.profile_id in wanted
+                them,
+                confirmed=waiter.confirmed,
+                wanted=member.profile_id in wanted,
+                more=not member.paused and bool(await ranked_for(store, member, now=now)),
             )
             nudges.append(_Nudge(key, member, text, names=(them.first_name,)))
         told: set[str] = set()

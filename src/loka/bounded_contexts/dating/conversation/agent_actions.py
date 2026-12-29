@@ -24,6 +24,7 @@ from loka.bounded_contexts.conversation.domain.entities.conversation_session imp
     FlowName,
     FlowStep,
 )
+from loka.bounded_contexts.dating.application.matchmaking import ranked_for
 from loka.bounded_contexts.dating.application.results import (
     AskTrait,
     BothSaidYes,
@@ -257,6 +258,10 @@ class TurnActions:
             )
         if self.outcome is not None:
             return self._refuse("next_person", "une discussion vient de s'ouvrir")
+        if "stop_proposals" in self.done:
+            return self._refuse("next_person", "il vient de demander qu'on arrête")
+        if self.member.paused:
+            self.member = await self._mm.pause(self.member, False)
         result = await self._mm.next_for(
             self.member, now=self._turn.now, spare=shown_before(self._turn.session)
         )
@@ -347,6 +352,22 @@ class TurnActions:
         self.member = member
         return self._report("set_looking", "lieu de recherche noté", self._still_fits())
 
+    async def stop_proposals(self, member_words: str) -> dict[str, Any]:
+        """« Ne me proposez plus de prétendants »: two members asked it, were
+        shown someone again, and deleted their profile (29 Dec 2026)."""
+        if not self._said(member_words):
+            return self._refuse(
+                "stop_proposals", "member_words doit être recopié mot pour mot de son message"
+            )
+        self.member = await self._mm.pause(self.member, True)
+        self.proposed, self.pending = None, Pending()
+        return self._report(
+            "stop_proposals", "plus aucun profil ne lui sera envoyé",
+            "c'est noté, idia ne lui envoie plus de profils et ne présente plus le sien ; "
+            "son profil est gardé : il écrit « rencontre » s'il veut reprendre, ou "
+            "« supprimer mon profil » pour l'effacer",
+        )
+
     async def withdraw(self, member_words: str) -> dict[str, Any]:
         if not self._said(member_words):
             return self._refuse(
@@ -414,14 +435,19 @@ class TurnActions:
         desk, now = self._desk, self._turn.now
         for notice in notices:
             to, about = notice.to, notice.about
-            if await desk.busy(to.user_id, now=now):
+            if to.paused or await desk.busy(to.user_id, now=now):
                 continue
             if await self._turns._store.open_talk_of(to.profile_id) is not None:
                 continue
             writer = self._turns.writer
             if notice.kind == "no_follow_up":
+                more = bool(await ranked_for(self._turns._store, to, now=now))
                 await writer.tell(
-                    desk, to, said.no_follow_up(about), now=now, names=(about.first_name,)
+                    desk,
+                    to,
+                    said.no_follow_up(about, more=more),
+                    now=now,
+                    names=(about.first_name,),
                 )
             elif notice.kind == "proposed":
                 steer = Steer(

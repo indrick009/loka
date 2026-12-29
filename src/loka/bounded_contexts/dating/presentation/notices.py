@@ -31,22 +31,23 @@ def proposal(other: Profile, language: str) -> str:
     )
 
 
-def no_follow_up(other: Profile) -> str:
-    """To a member whose yes got a no: the fact, never the word « refused »."""
-    return (
-        f"{other.first_name} n'a pas donné suite 💛 Ce n'était peut-être pas la bonne personne. "
-        "Tu veux voir d'autres profils ? Écris « rencontre » et je t'en présente."
-    )
+def no_follow_up(other: Profile, *, more: bool) -> str:
+    """To a member whose yes got a no: the fact, never the word « refused »;
+    other profiles offered only when there are some (``more``)."""
+    said = f"{other.first_name} n'a pas donné suite 💛 Ce n'était peut-être pas la bonne personne. "
+    if not more:
+        return said + "Je te préviens dès qu'une nouvelle personne te correspond."
+    return said + "Tu veux voir d'autres profils ? Écris « rencontre » et je t'en présente."
 
 
 def still_waiting_yes(silent: list[str]) -> str:
-    """Yeses left unanswered for hours: nobody is held waiting (26 Nov 2026)."""
+    """Yeses left unanswered for hours, and nobody else to show: said so. It used
+    to invite « écris rencontre », which brought « personne » (29 Dec 2026)."""
     names = _names(silent, True)
     verb = "n'a" if len(silent) == 1 else "n'ont"
     return (
-        f"{names} {verb} pas encore répondu 💛 Tu n'as pas besoin d'attendre : "
-        "écris « rencontre » et je te présente d'autres profils en attendant. "
-        "Dès qu'une réponse arrive, je te préviens."
+        f"{names} {verb} pas encore répondu 💛 Je te préviens dès qu'une réponse arrive, "
+        "ou dès qu'une nouvelle personne te correspond."
     )
 
 
@@ -61,21 +62,30 @@ def still_waiting_next(silent: list[str]) -> str:
     )
 
 
-def still_waiting_talk(silent: Profile, *, confirmed: bool, wanted: bool = False) -> str:
+def still_waiting_talk(
+    silent: Profile, *, confirmed: bool, wanted: bool = False, more: bool = False
+) -> str:
     """A talk where the other has not answered for hours; ``wanted`` when
-    someone else said yes to this member meanwhile."""
+    someone else said yes to this member meanwhile, ``more`` when there are
+    other profiles to show. Closing takes plain words: Daryl's « D'accord » closed
+    her talk with Armand (29 Dec 2026)."""
     what = "à ton CONFIRMER" if confirmed else "à ton dernier message"
     if wanted:
         return (
             f"{silent.first_name} n'a pas encore répondu {what}. Pendant ce temps, "
-            "quelqu'un d'autre aimerait faire ta connaissance 💛 Si tu veux voir son "
-            f"profil, dis-le-moi : je fermerai ta discussion avec {silent.first_name} "
+            "quelqu'un d'autre aimerait faire ta connaissance 💛 Pour voir son profil, écris "
+            f"« autre profil » : je fermerai ta discussion avec {silent.first_name} "
             "et je te le présente."
         )
     return (
         f"{silent.first_name} n'a pas encore répondu {what}. Votre discussion reste "
-        "ouverte. Si tu préfères découvrir d'autres profils, dis-le-moi : je fermerai "
-        "cette discussion et je t'en présente d'autres."
+        "ouverte."
+        + (
+            " Si tu préfères découvrir d'autres profils, écris « autre profil » : je "
+            "fermerai cette discussion et je t'en présente d'autres."
+            if more
+            else ""
+        )
     )
 
 

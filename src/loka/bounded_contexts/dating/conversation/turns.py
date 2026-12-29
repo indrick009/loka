@@ -46,7 +46,6 @@ from loka.bounded_contexts.dating.conversation.talk import DatingTalk, ThreadOf
 from loka.bounded_contexts.dating.domain.dating_agent import DatingAgent
 from loka.bounded_contexts.dating.domain.faces import FaceReader, same_person
 from loka.bounded_contexts.dating.domain.judge import MatchJudge
-from loka.bounded_contexts.dating.domain.matching import best_candidates
 from loka.bounded_contexts.dating.domain.photo_check import PhotoCheck, PhotoReading
 from loka.bounded_contexts.dating.domain.profile import ADULT_AGE, Profile
 from loka.bounded_contexts.dating.domain.profile_reader import ProfileReader
@@ -472,6 +471,8 @@ class DatingTurns:
         self, turn: PlugTurn, desk: PlugDesk, member: Profile, *, prefix: str
     ) -> TurnOutcome:
         lang = turn.language
+        if member.paused:  # they ask again: the pause is over
+            member = await self._matchmaking.pause(member, False)
         partner = await self._talk.waiting(member)
         if partner is not None:
             return await self._talk.begin(
@@ -504,7 +505,7 @@ class DatingTurns:
             quiet = raw if isinstance(raw, int) and not prefix else 0
             anywhere = replace(member, looking=("PEU_IMPORTE",))
             narrow = "PEU_IMPORTE" not in member.looking and bool(
-                best_candidates(anywhere, await self._store.members(), excluded=excluded)
+                await ranked_for(self._store, anywhere, now=turn.now)
             )
             nobody = replies.nobody_now(
                 state, quiet, lang, seen_any=bool(excluded), narrow=narrow

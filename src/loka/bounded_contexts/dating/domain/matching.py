@@ -112,6 +112,16 @@ def is_active(last: datetime | None, now: datetime | None) -> bool:
     return (now - last).total_seconds() <= ACTIVE_DAYS * 86400
 
 
+PRESENT_DAYS = 10
+
+
+def is_present(last: datetime | None, now: datetime) -> bool:
+    """Wrote to idia in the last ten days; else proposed to nobody until they
+    write again. Eight women silent since mid-December held 49 of the 82 yeses
+    waiting, and none was answered (29 Dec 2026)."""
+    return last is not None and (now - last).total_seconds() <= PRESENT_DAYS * 86400
+
+
 def activity(last: datetime | None, now: datetime | None) -> float:
     """Someone who wrote lately answers: they come first."""
     if last is None or now is None:

@@ -274,6 +274,8 @@ async def _step_of(
         member.profile_id, now - MATCH_QUIET
     ):
         return None
+    if member.paused:
+        return None
     talk = await store.open_talk_of(member.profile_id)
     if talk is not None:
         other = await store.profile(talk.other(member.profile_id).profile_id)

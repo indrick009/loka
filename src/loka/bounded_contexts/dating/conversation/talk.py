@@ -58,7 +58,7 @@ ThreadOf = Callable[[uuid.UUID], Awaitable[list[TalkLine]]]
 # and the message kept (decision of 25 Nov 2026: no word lists in its place).
 _KEYWORDS = {"confirmer": "CONFIRM", "confirme": "CONFIRM", "stop": "END"}
 _AGREE = re.compile(
-    r"^\W*(oui|ok|okay|d accord|vas y|volontiers|yes)\b[\w\s-]{0,30}$"
+    r"^\W*(oui|autre profil|vas y|volontiers|yes)\b[\w\s-]{0,30}$"
 )
 _PLUS = re.compile(r"^\W*(plus|more)\W*$")
 # A relayed message is a question, not a letter.
@@ -241,7 +241,7 @@ class DatingTalk:
             if conducted is not None:
                 return conducted
         if _AGREE.match(folded) and await self._offered_to_close(turn):
-            # « Oui » to « dis-le-moi : je fermerai ta discussion » closes it;
+            # « Autre profil » or « oui » to « je fermerai ta discussion » closes it;
             # read by the model, it could reach the other as a message.
             return await self._stop(turn, desk, member, other, talk, propose=propose)
         pending = turn.session.context.get(PENDING_RELAY)

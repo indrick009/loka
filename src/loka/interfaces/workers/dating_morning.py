@@ -80,7 +80,7 @@ async def propose_once(
         for member in await store.members():
             key = _KEY.format(day=local.date().isoformat(), profile=member.profile_id)
             last = wrote.get(member.user_id)
-            if await redis.exists(key) or (
+            if member.paused or await redis.exists(key) or (
                 last is not None and now - last < timedelta(hours=QUIET_HOURS)
             ):
                 continue

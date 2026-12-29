@@ -238,6 +238,10 @@ async def describe(
         if ranked
         else "personne de compatible pour l'instant. " + await _if_widened(store, member, now)
     )
+    if member.paused:
+        left = (
+            "il a demandé de ne plus recevoir de profils : next_person seulement s'il en redemande"
+        )
     last_no = next(((o, r) for o, liked, r in recent[:1] if not liked), None)
     said = [line.text for line in thread if line.speaker == "member"] + ([text] if text else [])
     return DatingSituation(
