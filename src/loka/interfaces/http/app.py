@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+from loka.interfaces.http.admin import router as admin_router
 from loka.interfaces.http.auth import BearerTokenAuthenticator
 from loka.interfaces.http.container import Container
 from loka.interfaces.http.errors import register_error_handlers
@@ -171,6 +172,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(agencies_router.router)
     app.include_router(whatsapp_router.router)
     app.include_router(whatsapp_cloud_router.router)
+    app.include_router(admin_router.router)
 
     @app.get("/", include_in_schema=False)
     async def root() -> PlainTextResponse:

@@ -205,6 +205,16 @@ class TeamDesk:
             return None
         return f"conversation très longue sans aboutir ({LONG_CHAT_MESSAGES} messages en 1 h)"
 
+    async def take(self, uow: SqlAlchemyUnitOfWork, phone: str, now: datetime) -> str:
+        """« prends 6XXXXXXXX », from the dashboard."""
+        return await self._take(uow, _digits(phone), now)
+
+    async def command(
+        self, uow: SqlAlchemyUnitOfWork, incident: str, rest: str, now: datetime
+    ) -> str:
+        """« I-7F3A2C … », from the dashboard."""
+        return await self._command(uow, incident, rest, now)
+
     async def _command(
         self, uow: SqlAlchemyUnitOfWork, incident: str, rest: str, now: datetime
     ) -> str:

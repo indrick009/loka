@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>idia · tableau de bord</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#6b7280; --line:#e5e7eb;
+          --accent:#0f766e; --warn:#b45309; --bad:#b91c1c; --good:#15803d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; }
+  header b { font-size:17px; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; padding:8px 12px; border-radius:8px; cursor:pointer; color:var(--mute); font:inherit; }
+  nav button.on { background:#e6f4f2; color:var(--accent); font-weight:600; }
+  header .right { margin-left:auto; }
+  main { max-width:1100px; margin:0 auto; padding:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .tile .n { font-size:26px; font-weight:700; }
+  .tile .l { color:var(--mute); font-size:13px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:500; font-size:13px; }
+  tr.pick { cursor:pointer; } tr.pick:hover { background:#f3f4f6; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:#eef2f7; }
+  .PAID { background:#dcfce7; color:var(--good); } .FAILED { background:#fee2e2; color:var(--bad); } .PENDING { background:#fef3c7; color:var(--warn); }
+  .manual { background:#dbeafe; color:#1d4ed8; }
+  button.act { border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px; padding:7px 12px; cursor:pointer; font:inherit; }
+  button.ghost { background:#fff; color:var(--accent); }
+  button.danger { border-color:var(--bad); background:var(--bad); }
+  input, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; width:100%; }
+  textarea { min-height:70px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .row > input { flex:1; min-width:200px; }
+  .split { display:grid; grid-template-columns:minmax(260px,1fr) 2fr; gap:16px; }
+  @media (max-width:800px) { .split { grid-template-columns:1fr; } }
+  .chat { max-height:60vh; overflow:auto; display:flex; flex-direction:column; gap:6px; padding:4px; }
+  .msg { max-width:80%; padding:7px 10px; border-radius:10px; white-space:pre-wrap; word-wrap:break-word; }
+  .msg.membre { background:#f1f5f9; align-self:flex-start; }
+  .msg.idia { background:#e6f4f2; align-self:flex-end; }
+  .msg small { display:block; color:var(--mute); font-size:11px; margin-top:2px; }
+  .mute { color:var(--mute); } .hidden { display:none; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1d2330; color:#fff; padding:10px 16px; border-radius:10px; max-width:90%; }
+  #login { max-width:380px; margin:12vh auto; }
+</style>
+</head>
+<body>
+<div id="login" class="card hidden">
+  <h2>idia · tableau de bord</h2>
+  <p class="mute">Ton numéro admin : un code t'arrive sur WhatsApp.</p>
+  <div class="row"><input id="phone" placeholder="6XX XX XX XX" inputmode="tel"><button class="act" id="ask">Recevoir le code</button></div>
+  <div class="row" style="margin-top:10px"><input id="code" placeholder="Code à 6 chiffres" inputmode="numeric" maxlength="6"><button class="act" id="enter">Entrer</button></div>
+  <p id="loginmsg" class="mute"></p>
+</div>
+<div id="app" class="hidden">
+  <header>
+    <b>idia</b>
+    <nav>
+      <button data-tab="overview" class="on">Vue d'ensemble</button>
+      <button data-tab="holds">Conversations</button>
+      <button data-tab="payments">Paiements</button>
+      <button data-tab="services">Services</button>
+    </nav>
+    <span class="right"><button class="act ghost" id="logout">Se déconnecter</button></span>
+  </header>
+  <main>
+    <section id="overview"></section>
+    <section id="holds" class="hidden">
+      <div class="card">
+        <div class="row"><input id="takephone" placeholder="Prendre la main sur un numéro : 6XX XX XX XX"><button class="act" id="take">Prendre la main</button></div>
+      </div>
+      <div class="split">
+        <div class="card"><h3>En attente ou en mode manuel</h3><table><tbody id="holdlist"></tbody></table></div>
+        <div class="card" id="threadbox"><p class="mute">Choisis une conversation.</p></div>
+      </div>
+    </section>
+    <section id="payments" class="hidden"></section>
+    <section id="services" class="hidden"></section>
+  </main>
+</div>
+<div id="toast" class="hidden"></div>
+<script src="/admin/app.js"></script>
+</body>
+</html>
