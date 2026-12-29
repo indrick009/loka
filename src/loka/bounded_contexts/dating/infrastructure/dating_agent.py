@@ -58,7 +58,13 @@ _RULES = (
     "« d'accord ».\n"
     "- show_photo : il veut revoir la photo de la personne proposée.\n"
     "- add_wishes : ce qu'il veut ou ne veut pas chez l'autre (physique, teint, âge, "
-    "caractère, religion, ville…) ; un âge seul est un minimum. Une ville précise "
+    "caractère, religion, taille, ville…) : ils entrent dans sa recherche, comme une "
+    "consigne, et l'entremetteuse présente la personne qui s'en rapproche le plus ; "
+    "ne refuse jamais un critère. Un âge demandé (« montre-moi celle de 18 ans », « une "
+    "fille de 20 ans ») : age_near, puis next_person — la personne de cet âge ou la plus "
+    "proche, et dis-le honnêtement si ce n'est pas exactement cet âge. Une limite "
+    "(« 26 ans minimum », « pas plus de 30 », « entre 25 et 35 ») : age_min / age_max. "
+    "Une ville précise "
     "(« uniquement Bafoussam ») est un souhait, avec set_looking [\"PEU_IMPORTE\"].\n"
     f"- set_looking : où chercher, parmi {', '.join(LOOKING)}.\n"
     "- withdraw : il demande clairement de supprimer son profil.\n"
@@ -214,16 +220,19 @@ def _register(agent: Agent[_Deps, str]) -> None:
         wishes: str | None = None,
         age_min: int | None = None,
         age_max: int | None = None,
+        age_near: int | None = None,
     ) -> dict[str, Any]:
         """What he wants or avoids in the other.
 
         Args:
             wishes: in his words.
-            age_min: the youngest age he accepts, if said.
-            age_max: the oldest, if said; a single age is a minimum.
+            age_min: a limit he sets: the youngest he accepts (« 26 ans minimum »).
+            age_max: a limit he sets: the oldest he accepts (« pas plus de 30 ans »).
+            age_near: an age he asks for (« celle de 18 ans », « une fille de 20 ans »):
+                the nearest age comes first, never a limit.
         """
         async with ctx.deps.lock:
-            return await ctx.deps.actions.add_wishes(wishes, age_min, age_max)
+            return await ctx.deps.actions.add_wishes(wishes, age_min, age_max, age_near)
 
     @agent.tool
     async def set_looking(ctx: RunContext[_Deps], places: list[str]) -> dict[str, Any]:

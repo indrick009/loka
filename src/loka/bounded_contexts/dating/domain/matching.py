@@ -156,12 +156,21 @@ def best_candidates(
             both
             * appeal(*seen.get(other.profile_id, (0, 0)))
             * activity(wrote.get(other.user_id), now)
+            * nearness(member.age_near, other.age)
         )
         ranked.append((other, round(score, 4)))
     ranked.sort(
         key=lambda item: (is_active(wrote.get(item[0].user_id), now), item[1]), reverse=True
     )
     return ranked
+
+
+def nearness(target: int | None, age: int) -> float:
+    """1 at the age asked for, less the further away: « celle de 18 ans »
+    brings 18, else 19 or 20, never nobody (owner, 29 Dec 2026)."""
+    if target is None:
+        return 1.0
+    return 1.0 / (1.0 + abs(age - target) / 3.0)
 
 
 def tastes_of(

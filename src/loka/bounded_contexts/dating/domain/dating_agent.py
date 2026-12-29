@@ -61,7 +61,11 @@ class DatingActions(Protocol):
     async def show_photo(self) -> dict[str, Any]: ...
 
     async def add_wishes(
-        self, wishes: str | None, age_min: int | None, age_max: int | None
+        self,
+        wishes: str | None,
+        age_min: int | None,
+        age_max: int | None,
+        age_near: int | None = None,
     ) -> dict[str, Any]: ...
 
     async def set_looking(self, places: list[str]) -> dict[str, Any]: ...

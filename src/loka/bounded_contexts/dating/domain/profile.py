@@ -15,6 +15,9 @@ from loka.bounded_contexts.dating.domain.attributes import MUST, Wish
 from loka.shared.domain.errors import ValidationFailed
 from loka.shared.domain.knowledge.market import normalize
 
+# An age asked for, not a limit: it ranks, it never filters (see ``age_near``).
+AGE_NEAR = "age_proche"
+
 ADULT_AGE = 18
 SEXES = ("HOMME", "FEMME")
 # Where a member looks for love. Several may be chosen; "PEU_IMPORTE" is all.
@@ -57,6 +60,13 @@ class Profile:
             "ville": self.city,
             "pays": self.country,
         }
+
+    @property
+    def age_near(self) -> int | None:
+        """An age named in a request (« celle de 18 ans »): the nearest first,
+        never a limit (owner, 29 Dec 2026)."""
+        wish = next((w for w in self.wishes if w.key == AGE_NEAR), None)
+        return int(wish.low) if wish is not None and wish.low is not None else None
 
     def all_wishes(self) -> tuple[Wish, ...]:
         """The wishes read, with the age range sought as a must.

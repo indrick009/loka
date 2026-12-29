@@ -274,6 +274,13 @@ class TurnActions:
             return self._report("next_person", "aucune proposition", " ; ".join(facts))
         await self._show(result)
         why = f" ; pourquoi cette personne : {result.why}" if result.why else ""
+        near = self.member.age_near
+        if near is not None and result.person.age != near:
+            # Ismaël, 22, shown to « celui de 30 ans » without a word (bench, 29 Dec 2026).
+            why += (
+                f" ; il a demandé {near} ans et cette personne en a {result.person.age} : "
+                "dis-le franchement, c'est la plus proche de cet âge pour l'instant"
+            )
         return self._report(
             "next_person",
             f"{card_line(result.person)} proposé(e)",
@@ -308,15 +315,27 @@ class TurnActions:
         )
 
     async def add_wishes(
-        self, wishes: str | None, age_min: int | None, age_max: int | None
+        self,
+        wishes: str | None,
+        age_min: int | None,
+        age_max: int | None,
+        age_near: int | None = None,
     ) -> dict[str, Any]:
-        ages = [a for a in (age_min, age_max) if a is not None]
+        ages = [a for a in (age_min, age_max, age_near) if a is not None]
         if not (wishes and wishes.strip()) and not ages:
             return self._refuse("add_wishes", "aucun souhait donné")
         if any(not 18 <= a <= 99 for a in ages):
             return self._refuse("add_wishes", "un âge doit être entre 18 et 99 ans")
         high = age_max if age_max != age_min else None
-        self.member = await self._mm.add_wishes(self.member, wishes, low=age_min, high=high)
+        low = age_min
+        if age_near is not None and age_min is None and age_max is None:
+            # Asking for 18 moves a limit of 25 that would hide everyone of 18.
+            old_low, old_high = self.member.age_min, self.member.age_max
+            low = old_low if old_low is None or old_low <= age_near else age_near
+            high = old_high if old_high is None or old_high >= age_near else age_near
+        self.member = await self._mm.add_wishes(
+            self.member, wishes, low=low, high=high, near=age_near
+        )
         return self._report("add_wishes", "souhait noté", self._still_fits())
 
     async def set_looking(self, places: list[str]) -> dict[str, Any]:

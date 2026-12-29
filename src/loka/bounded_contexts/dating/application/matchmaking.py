@@ -27,6 +27,8 @@ from loka.bounded_contexts.dating.application.results import (
 from loka.bounded_contexts.dating.domain.attributes import (
     ASKED_PREFIX,
     BASE_KEYS,
+    PREFER,
+    Wish,
     fit,
     missing_wishes,
     preference_of,
@@ -38,7 +40,7 @@ from loka.bounded_contexts.dating.domain.matching import (
     is_active,
     tastes_of,
 )
-from loka.bounded_contexts.dating.domain.profile import LOOKING, Profile
+from loka.bounded_contexts.dating.domain.profile import AGE_NEAR, LOOKING, Profile
 from loka.bounded_contexts.dating.domain.profile_reader import ProfileReader
 from loka.bounded_contexts.dating.domain.store import DatingStore
 from loka.bounded_contexts.dating.domain.talk import CLOSED
@@ -269,7 +271,13 @@ class Matchmaking:
         return await self.read(replace(member, description=description, traits=traits))
 
     async def add_wishes(
-        self, member: Profile, wishes: str | None, *, low: int | None, high: int | None
+        self,
+        member: Profile,
+        wishes: str | None,
+        *,
+        low: int | None,
+        high: int | None,
+        near: int | None = None,
     ) -> Profile:
         """What the member wants, said after the profile: kept in their words,
         read again into wishes."""
@@ -280,6 +288,11 @@ class Matchmaking:
         if low is not None or high is not None:
             await self._store.update_ages(member.user_id, low, high)
             member = replace(member, age_min=low, age_max=high)
+        if near is not None:
+            kept = tuple(wish for wish in member.wishes if wish.key != AGE_NEAR)
+            wanted = (*kept, Wish(key=AGE_NEAR, low=near, high=near, strength=PREFER))
+            await self._store.update_attributes(member.user_id, member.traits, wanted)
+            member = replace(member, wishes=wanted)
         return member
 
     async def set_looking(self, member: Profile, places: tuple[str, ...]) -> Profile | None:
