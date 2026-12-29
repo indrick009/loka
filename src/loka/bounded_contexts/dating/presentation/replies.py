@@ -219,6 +219,20 @@ def payment_number_needed() -> str:
     )
 
 
+def operator_down(operator: str) -> str:
+    """The owner marked this operator unavailable: the other one, or later."""
+    down, other = (
+        ("Orange Money", "MTN Mobile Money")
+        if operator == "ORANGE"
+        else ("MTN Mobile Money", "Orange Money")
+    )
+    return (
+        f"Le paiement par {down} est indisponible en ce moment chez notre opérateur de "
+        f"paiement. Si tu as un numéro {other}, envoie-le-moi et je lance le paiement "
+        "dessus. Sinon, je te fais signe dès que ça remarche."
+    )
+
+
 def unlock_later() -> str:
     return "D'accord. Réponds PAYER quand tu veux obtenir son numéro."
 

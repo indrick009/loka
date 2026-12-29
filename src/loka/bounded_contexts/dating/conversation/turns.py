@@ -603,6 +603,9 @@ class DatingTurns:
             return say(replies.payment_number_needed(), question=UNLOCK_KEY)
         if payer == "":
             return await self._close(turn, desk, replies.unlock_later())
+        down = await self._unlock.down_for(payer, member.user_id)
+        if down is not None:
+            return say(replies.operator_down(down), question=UNLOCK_KEY)
         asked = await self._unlock.request(
             payer_user_id=member.user_id,
             target_user_id=other.user_id,

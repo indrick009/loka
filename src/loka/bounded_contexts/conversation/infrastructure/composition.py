@@ -87,6 +87,7 @@ from loka.bounded_contexts.housing.conversation.use_cases.reveal_unlocked_contac
 from loka.bounded_contexts.housing.infrastructure.composition import LANDLORD_DIRECTORY
 from loka.bounded_contexts.payment.application.unlock_contact import UnlockContact
 from loka.bounded_contexts.payment.infrastructure.mobile_money import MobileMoneyPayments
+from loka.bounded_contexts.payment.infrastructure.operator_switch import RedisOperatorSwitch
 from loka.bounded_contexts.payment.infrastructure.unlock_store import SqlAlchemyUnlockStore
 from loka.bounded_contexts.services.conversation.place_turns import PlaceTurns
 from loka.bounded_contexts.services.conversation.turns import ServiceTurns
@@ -421,7 +422,9 @@ def domain_turns(uow: SqlAlchemyUnitOfWork, settings: Settings) -> dict[str, Any
         return str(name).split()[0] if name else None
 
     unlock = UnlockContact(
-        MobileMoneyPayments(payment_gateway(settings)), SqlAlchemyUnlockStore(uow.session)
+        MobileMoneyPayments(payment_gateway(settings)),
+        SqlAlchemyUnlockStore(uow.session),
+        RedisOperatorSwitch(settings.redis_url),
     )
     exchanges = SqlAlchemyConversationExchanges(uow.session)
     record = usage_recorder(uow, settings)

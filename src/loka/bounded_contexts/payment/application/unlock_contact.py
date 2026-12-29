@@ -13,6 +13,7 @@ from loka.bounded_contexts.payment.domain.contact_unlock import (
     fee_for,
 )
 from loka.bounded_contexts.payment.domain.value_objects.mobile_operator import (
+    Operator,
     local_number,
     operator_of,
 )
@@ -37,6 +38,14 @@ class UnlockStore(Protocol):
     async def save(self, unlock: ContactUnlock) -> None: ...
 
 
+class OperatorSwitch(Protocol):
+    """The operators the owner marked unavailable, and who waits for them."""
+
+    async def is_down(self, operator: str) -> bool: ...
+
+    async def remember(self, operator: str, user_id: uuid.UUID) -> None: ...
+
+
 def payer_answer(text: str | None, own_phone: str) -> str | None:
     """The number to charge: his own on a yes, the one he typed, ``""`` for no,
     ``None`` when he said neither, ``NEEDS_NUMBER`` when the number is not an
@@ -54,9 +63,23 @@ def payer_answer(text: str | None, own_phone: str) -> str | None:
 
 
 class UnlockContact:
-    def __init__(self, payments: MobileMoney, store: UnlockStore) -> None:
+    def __init__(
+        self, payments: MobileMoney, store: UnlockStore, switch: OperatorSwitch | None = None
+    ) -> None:
         self._payments = payments
         self._store = store
+        self._switch = switch
+
+    async def down_for(self, payer_phone: str, payer_user_id: uuid.UUID) -> Operator | None:
+        """The operator of this number when the owner marked it unavailable; the
+        payer is then remembered, to be told when it works again."""
+        operator = operator_of(payer_phone)
+        if operator is None or self._switch is None:
+            return None
+        if not await self._switch.is_down(operator):
+            return None
+        await self._switch.remember(operator, payer_user_id)
+        return operator
 
     async def request(
         self,

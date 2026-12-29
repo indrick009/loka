@@ -209,6 +209,9 @@ class FoundTurns:
             return say(texts.payment_number_needed(), question=UNLOCK_KEY)
         if payer == "":
             return say(texts.unlock_later(), question=UNLOCK_KEY)
+        down = await self._unlock.down_for(payer, claim.owner_user_id)
+        if down is not None:
+            return say(texts.operator_down(down), question=UNLOCK_KEY)
         asked = await self._unlock.request(
             payer_user_id=claim.owner_user_id,
             target_user_id=declaration.finder_user_id,

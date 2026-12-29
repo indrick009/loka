@@ -571,6 +571,11 @@ class DatingTalk:
             )
         if payer == "":
             return await self._reply(turn, desk, talk, other, talk_texts.plus_declined(other))
+        down = await self._unlock.down_for(payer, member.user_id)
+        if down is not None:
+            return await self._reply(
+                turn, desk, talk, other, replies.operator_down(down), PLUS_KEY
+            )
         asked = await self._unlock.request(
             payer_user_id=member.user_id,
             target_user_id=other.user_id,
