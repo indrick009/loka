@@ -163,6 +163,11 @@ class WhatsAppOutboundConsumer(ConsumerBase):
             return False
         return False
 
+    async def _written_since(self, session_id: uuid.UUID | None) -> str | None:
+        """What the member wrote after idia's last message; ``None`` when nothing."""
+        thread = await self._guard.thread(session_id) if session_id is not None else []
+        return thread[-1].text if thread and thread[-1].speaker == "user" else None
+
     async def stop(self) -> None:
         await super().stop()
         await self._channel.aclose()
@@ -335,8 +340,20 @@ class WhatsAppOutboundConsumer(ConsumerBase):
             # Two messages a few seconds apart (« Je dis ici à do », « Douala »)
             # each got the same reply: Yvan read « Tu aimerais faire la
             # connaissance de Nelie ? » twice in 3 s (28 Dec 2026, 10:28).
-            _logger.info("reply_dropped_said_just_now", session_id=str(session_id))
-            return
+            written = await self._written_since(session_id)
+            if session_id is None or written is None:
+                _logger.info("reply_dropped_said_just_now", session_id=str(session_id))
+                return
+            # The member read it and wrote again: silence is worse than asking
+            # twice. ••8827 gave his neighbourhood 17 s after being asked his
+            # rent, and heard nothing for 50 minutes (29 Dec 2026, 20:54).
+            text = await self._in_user_voice(
+                text,
+                answering=written,
+                session_id=session_id,
+                user_id=_optional_uuid(body.get("actor_id")),
+                asked_before=1,
+            )
         if session_id is not None and StuckGuard.watches(metadata):
             if await self._guard.held(session_id):
                 # A reply written before the hold was set: the person released

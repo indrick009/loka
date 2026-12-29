@@ -342,6 +342,13 @@ class DatingTalk:
         if move.move == "END":
             return await self._stop(turn, desk, member, other, talk, propose=propose)
         if move.move == "CONFIRM":
+            # « J'ai 23 ans… valide la discussion, on s'échange les numéros »:
+            # Audrey, who had confirmed, was refused as if she gave a contact and
+            # Joseph read nothing (29 Dec 2026, 21:20). Her words go, he is asked.
+            if move.relay_text:
+                words = _words_for(other, text, move.relay_text)
+                if self._may_pass(turn, member, talk, words):
+                    await self._pass_on(turn, desk, member, other, talk, words)
             return await self._confirm(turn, desk, member, other, talk)
         if move.move == "BUY_MORE":
             if self._unlock is None:
@@ -433,15 +440,34 @@ class DatingTalk:
             return await self._reply(
                 turn, desk, talk, other, talk_texts.used_up(other, "messages"), voiced=False
             )
-        side.sent += 1
-        talk.acted(member.profile_id, now=turn.now)
-        await self._store.save_talk(talk)
-        # Another member's own words: never rewritten.
-        await desk.notify(
-            other.user_id, talk_texts.relayed(member, text[:LONGEST]), now=turn.now, voiced=False
-        )
+        await self._pass_on(turn, desk, member, other, talk, text)
         return await self._reply(
             turn, desk, talk, other, talk_texts.sent(other, side.messages_left)
+        )
+
+    @staticmethod
+    def _may_pass(turn: PlugTurn, member: Profile, talk: Talk, text: str) -> bool:
+        return (
+            not gives_contact(text)
+            and turn.rejected.get("message") != "inappropriate"
+            and talk.side(member.profile_id).messages_left > 0
+        )
+
+    async def _pass_on(
+        self,
+        turn: PlugTurn,
+        desk: PlugDesk,
+        member: Profile,
+        other: Profile,
+        talk: Talk,
+        text: str,
+    ) -> None:
+        """One message counted and sent: another member's own words, never rewritten."""
+        talk.side(member.profile_id).sent += 1
+        talk.acted(member.profile_id, now=turn.now)
+        await self._store.save_talk(talk)
+        await desk.notify(
+            other.user_id, talk_texts.relayed(member, text[:LONGEST]), now=turn.now, voiced=False
         )
 
     async def _photo(
