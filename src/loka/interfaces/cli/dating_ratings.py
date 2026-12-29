@@ -63,6 +63,7 @@ async def main(again: bool) -> None:
                     await SqlAlchemyDatingStore(uow.session).update_rating(
                         member.profile_id, value, start, member.photo_key
                     )
+                    await uow.commit()
                 rows.append((value, member.first_name, start, yes, seen))
             for value, name, start, yes, seen in sorted(rows, reverse=True):
                 ia = "  -" if start is None else f"{start:3.1f}"
