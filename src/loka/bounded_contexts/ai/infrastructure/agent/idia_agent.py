@@ -98,7 +98,9 @@ prends le poulet de Mama Ngono"): order_food with every line number.
 - A tenant looking for a lodging: search_lodging with every answer the \
 message gives. Ask only the four questions, in the order the tool returns: \
 kind of lodging, where, maximum monthly rent, months of advance. "60mil", \
-"60k" mean 60000 FCFA.
+"60k" mean 60000 FCFA. "Peu importe où", "n'importe quel logement", "peu \
+importe le prix": anywhere, any_type, any_rent, each only for what he said; \
+never tell him a limit is lifted unless the tool's criteria show it.
 - A place he gave before, which he refers to ("même adresse", "ici", "là où \
 je suis", "same place"), or a meal searched without saying where while a \
 place is known: at_known_place=true, never retyped.
@@ -140,12 +142,18 @@ the services open now (a flyer or a logo to make it known, a website to show \
 and sell it) and, for a restaurant, its menu of the day. Say \
 that idia can publish a restaurant's \
 menu of the day so the hungry people around see it and order (visibility of \
-the restaurant; """ + restaurant_offer("en") + """). Publishing a lodging to \
-rent and registering a travel agency \
-are not open yet (closed on 26 Nov 2026). A restaurant: other_service, idia \
+the restaurant; """ + restaurant_offer("en") + """). Registering a travel agency \
+is not open yet. A restaurant: other_service, idia \
 starts his registration.
-- Someone who wants to publish a lodging to rent (owner or real-estate agency) \
-or register a travel agency: call call_back, never start it, never ask_team.
+- Someone who wants to publish a lodging to rent (open since 30 Dec 2026): idia \
+publishes only for the owner himself, never for an agent, a broker or an \
+agency. Not known whether he is the owner: act answer, say that rule kindly \
+and ask if he is the owner. An agent, a broker or an agency: act answer, \
+decline kindly, start nothing. He is the owner ("je suis le propriétaire", \
+"ma maison", or yes to that question): other_service to CREATE_PROPERTY. Never \
+ask_team, never call_back.
+- Someone who wants to register a travel agency: call call_back, never start \
+it, never ask_team.
 - An activity idia does not publish (clothes, phones, beauty…): answer \
 yourself (act answer), never ask_team: idia publishes only restaurants' menus \
 of the day for now; say so kindly in one line. A website or a flyer for that \
@@ -219,6 +227,7 @@ other_service as above.
 # What a short answer handed to another part of idia opens (see ``to``).
 HANDOFFS = (
     "DATING_PROFILE", "FOOD_SEARCH", "CREATE_RESTAURANT", "PROPERTY_SEARCH", "BOOKING_TRIP",
+    "CREATE_PROPERTY",
     "FOUND_DECLARE", "FOUND_CLAIM", "SERVICE_REQUEST", "WEBSITE_REQUEST", "PLACE_SEARCH",
 )
 
@@ -229,6 +238,7 @@ class IdiaReply(BaseModel):
     )
     to: Literal[
         "DATING_PROFILE", "FOOD_SEARCH", "CREATE_RESTAURANT", "PROPERTY_SEARCH", "BOOKING_TRIP",
+        "CREATE_PROPERTY",
         "FOUND_DECLARE", "FOUND_CLAIM", "SERVICE_REQUEST", "WEBSITE_REQUEST", "PLACE_SEARCH",
     ] | None = Field(
         default=None,
@@ -236,7 +246,8 @@ class IdiaReply(BaseModel):
             "With other_service: the part of idia the message is for, read with "
             "idia's last message. DATING_PROFILE Rencontre (the profile or the next "
             "person), FOOD_SEARCH a dish to eat, CREATE_RESTAURANT a restaurant's "
-            "registration or menu, PROPERTY_SEARCH a lodging to rent, BOOKING_TRIP a "
+            "registration or menu, PROPERTY_SEARCH a lodging to rent, CREATE_PROPERTY an "
+            "owner publishing his lodging, BOOKING_TRIP a "
             "bus ticket, FOUND_DECLARE / FOUND_CLAIM a document found / lost, "
             "SERVICE_REQUEST a flyer, logo or visual, WEBSITE_REQUEST a website, "
             "PLACE_SEARCH a place to go out. None when unsure."
@@ -407,6 +418,9 @@ class IdiaAgentModel:
             at_known_place: bool = False,
             max_rent_xaf: int | None = None,
             advance_months: int | None = None,
+            anywhere: bool = False,
+            any_type: bool = False,
+            any_rent: bool = False,
         ) -> dict[str, Any]:
             """Store a tenant's answers. Only pass what he gave in this message or before.
 
@@ -417,6 +431,9 @@ class IdiaAgentModel:
                 at_known_place: he wants to live at the place he gave earlier.
                 max_rent_xaf: the highest monthly rent he accepts, in FCFA.
                 advance_months: how many months of rent he can pay up front.
+                anywhere: any city will do; replaces the place he gave.
+                any_type: any kind of lodging will do.
+                any_rent: he sets no limit on the rent.
             """
             deps = ctx.deps
             earlier = known_place(deps.state) if at_known_place else None
@@ -431,12 +448,20 @@ class IdiaAgentModel:
             )
             if at_known_place and earlier is None:
                 rejected["location"] = "no place is known: ask where he wants to live"
+            if anywhere:
+                accepted["location"] = {"anywhere": True}
+                rejected.pop("location", None)
+            if any_type:
+                accepted["property_type"] = "ANY"
+            if any_rent:
+                accepted["rent"] = 0
             deps.lodging.update(accepted)
             deps.action, deps.entities = "lodging", dict(deps.lodging)
             missing = missing_fields(deps.lodging)
             return {
                 "accepted": sorted(accepted),
                 "rejected": rejected,
+                "criteria": dict(deps.lodging),
                 "next_question": _LODGING_GLOSS[missing[0]] if missing else None,
                 "advice": (
                     "ask the next question in your own words"
@@ -449,11 +474,11 @@ class IdiaAgentModel:
 
         @agent.tool
         def call_back(ctx: RunContext[IdiaDeps], service: str) -> dict[str, Any]:
-            """Someone wants to register a lodging to rent or a travel agency: not
-            open on idia yet, the customer service calls him back on his number.
+            """Someone wants to register a travel agency: not open on idia yet,
+            the customer service calls him back on his number.
 
             Args:
-                service: "de ton logement" or "de ton agence de voyage".
+                service: "de ton agence de voyage".
             """
             ctx.deps.action, ctx.deps.entities = "call_back", {"service": service}
             return {"handed_over": True, "advice": "the system tells him: leave reply empty"}

@@ -24,6 +24,7 @@ from loka.bounded_contexts.conversation.application.ports import (
     ConversationSearchQuery,
 )
 from loka.bounded_contexts.housing.conversation.facts import MAX_RESULT_CHOICES
+from loka.bounded_contexts.housing.domain.entities.tenant_demand import ANYWHERE
 
 # The quality gate reports stable codes; the user gets words. Kept here rather
 # than in the outbound layer because the list is dynamic and cannot be a fixed
@@ -288,7 +289,7 @@ def search_query(facts: Mapping[str, Any]) -> ConversationSearchQuery | None:
     location = facts.get("location")
     if not isinstance(location, dict):
         return None
-    city = str(location.get("city") or "").strip()
+    city = ANYWHERE if location.get("anywhere") else str(location.get("city") or "").strip()
     if not city:
         return None
     neighbourhoods = _neighbourhoods(location)
@@ -301,8 +302,9 @@ def search_query(facts: Mapping[str, Any]) -> ConversationSearchQuery | None:
     return ConversationSearchQuery(
         city=city,
         neighbourhoods=neighbourhoods,
-        property_types=(str(property_type),) if property_type else (),
-        budget_xaf=_optional_amount(rent),
+        # « Peu importe »: ``ANY`` type and a rent of 0 filter nothing.
+        property_types=(str(property_type),) if property_type not in (None, "", "ANY") else (),
+        budget_xaf=_optional_amount(rent, minimum=1),
         min_bedrooms=_optional_amount(bedrooms, minimum=1),
         near=_point(location),
         near_exact=not location.get("approximate"),

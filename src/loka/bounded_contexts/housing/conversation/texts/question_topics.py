@@ -71,7 +71,10 @@ QUESTION_TOPICS: dict[str, str] = {
 # reading ("le loyer que vous recherchez") even in a listing, which reads as if
 # the platform had mixed the two roles up. These overlays fix the wording.
 _LANDLORD_TOPICS: dict[str, str] = {
-    "ask.property_type": "the type of property you are listing",
+    "ask.property_type": (
+        "the type of property you are listing. Say in the same message that idia "
+        "publishes only for the owner himself, never an agent or an agency"
+    ),
     "ask.standing": "whether the property you are listing is modern or not",
     "ask.quantity": (
         "how many lodgings of this exact type, characteristics and price you "

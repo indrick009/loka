@@ -42,6 +42,7 @@ from loka.bounded_contexts.housing.domain.entities.property_media import (
     MediaStatus,
 )
 from loka.bounded_contexts.housing.domain.entities.tenant_demand import (
+    ANYWHERE,
     GAP_RADIUS_KM,
     NEAR_RADIUS_KM,
     TenantDemand,
@@ -193,7 +194,7 @@ def _criteria(demand: TenantDemand, *, gap: bool = False) -> PropertySearchCrite
     # Only a real pin widens an exact match; any point measures a gap.
     near = demand.near if gap or demand.near_exact else None
     return PropertySearchCriteria(
-        city=demand.city,
+        city=None if demand.city == ANYWHERE else demand.city,
         neighbourhoods=demand.neighbourhoods,
         property_types=(demand.property_type,) if demand.property_type else (),
         min_price_xaf=band[0] if band else None,

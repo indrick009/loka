@@ -66,6 +66,10 @@ GAP_ADVANCE_MONTHS = 2
 REMINDER_AFTER = timedelta(days=30)
 REMINDER_GRACE = timedelta(days=7)
 
+# « Peu importe où »: the demand's city when any will do. Batouri was kept and
+# the one lodging of the catalogue, in Bertoua, never shown (30 Dec 2026).
+ANYWHERE = "Partout"
+
 _EARTH_RADIUS_KM = 6371.0
 
 Point = tuple[float, float]
@@ -262,7 +266,7 @@ class TenantDemand(AggregateRoot):
         listing: a lodging published after the demand never went through that
         search, and has to be held to the same bar.
         """
-        if not self.is_watching or city != self.city:
+        if not self.is_watching or not self._takes_city(city):
             return False
         if self.property_type and property_type != self.property_type:
             return False
@@ -274,6 +278,9 @@ class TenantDemand(AggregateRoot):
         if band is None:
             return True
         return rent_xaf is not None and band[0] <= rent_xaf <= band[1]
+
+    def _takes_city(self, city: str | None) -> bool:
+        return self.city == ANYWHERE or city == self.city
 
     def is_around(self, *, neighbourhood: str | None, point: Point | None) -> bool:
         """Whether a lodging is where he wants to live.
@@ -309,7 +316,7 @@ class TenantDemand(AggregateRoot):
         lodging with no position, or a demand with no point, is held to the
         districts he named — distance cannot be measured, so it is not guessed.
         """
-        if not self.is_watching or city != self.city:
+        if not self.is_watching or not self._takes_city(city):
             return False
         if self.property_type and property_type != self.property_type:
             return False
