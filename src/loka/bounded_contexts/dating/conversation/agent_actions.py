@@ -225,12 +225,15 @@ class TurnActions:
         if isinstance(result, BothSaidYes):
             return await self._both_said_yes(result.person, "answer_proposal")
         standing = standing_facts(result.standing) if isinstance(result, YesNoted) else ""
+        # Never « réclamation » here: nobody was met yet, and Saddam wrote the
+        # word as the next step to take (R-2C3F1E, 30 Dec 2026, 07:14).
         return self._report(
             "answer_proposal",
             f"oui à {other.first_name} enregistré et transmis",
             "dis-lui que tu présentes son profil et que tu le préviens si c'est "
-            "réciproque ; il peut demander quelqu'un d'autre en attendant ; au moindre "
-            "abus il écrit « réclamation »" + (f" ; où il en est : {standing}" if standing else ""),
+            "réciproque ; il peut demander quelqu'un d'autre en attendant ; ne parle pas "
+            "de réclamation ni d'abus, même si une ligne plus haut le fait"
+            + (f" ; où il en est : {standing}" if standing else ""),
         )
 
 

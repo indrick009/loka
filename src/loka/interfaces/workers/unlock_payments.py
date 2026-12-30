@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 
 from loka.bounded_contexts.conversation.application.plugs.desk import ConversationDesk
 from loka.bounded_contexts.conversation.application.plugs.turn import Steer
+from loka.bounded_contexts.conversation.application.services.complaints import report_hint
 from loka.bounded_contexts.conversation.domain.entities.conversation_session import (
     FlowName,
     FlowStep,
@@ -152,13 +153,15 @@ async def settle_once(database: Database, settings: Settings) -> None:
                     unlock.payer_user_id,
                     f"Paiement reçu. Voici le numéro WhatsApp de "
                     f"{target.first_name if target else 'ton match'} : {target_phone}. "
-                    f"Écris-lui avec respect, et bonne rencontre ! {AFTER_MATCH}",
+                    f"Écris-lui avec respect, et bonne rencontre ! {AFTER_MATCH} "
+                    f"{report_hint('fr')}",
                     now=now, voiced=False,
                 )
                 await desk.notify(
                     unlock.target_user_id,
                     f"{payer.first_name if payer else 'Ton match'} a débloqué ton contact "
-                    f"et va t'écrire. Son numéro : {payer_phone}. {AFTER_MATCH}",
+                    f"et va t'écrire. Son numéro : {payer_phone}. {AFTER_MATCH} "
+                    f"{report_hint('fr')}",
                     now=now, voiced=False,
                 )
             else:

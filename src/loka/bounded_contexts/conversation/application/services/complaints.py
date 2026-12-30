@@ -65,7 +65,8 @@ def is_complaint(text: str) -> bool:
 _NOTHING = re.compile(
     r"^(non|no|nope|rien|aucun\w*|pas de (?:probleme|souci)|c\W?est bon|ok|okay|d\W?accord|"
     r"erreur|par erreur|je me suis trompe\w*|laisse|laisse tomber|annule\w*|nothing|"
-    r"never ?mind|mistake)[ .!]*$"
+    r"never ?mind|mistake|(?:je (?:suis|me sens) )?perdue?|"
+    r"(?:je )?(?:n\W?ai|ne|n)? ?(?:comprends?|compris) (?:pas|rien)|i(?:\W?m| am) lost)[ .!?]*$"
 )
 
 
