@@ -58,7 +58,7 @@ PROFILE_FORM = (
     ),
     FormField(
         "sex",
-        "the member's sex (homme or femme)",
+        "the member's own sex (homme or femme), never that of the person sought",
         {
             "fr": "Tu es un homme ou une femme ?",
             "en": "Are you a man or a woman?",

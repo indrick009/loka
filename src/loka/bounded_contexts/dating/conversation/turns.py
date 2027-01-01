@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 
 from loka.bounded_contexts.conversation.application.plugs.forms import ask_field, say, stored
 from loka.bounded_contexts.conversation.application.plugs.turn import PlugDesk, PlugTurn
@@ -50,7 +51,6 @@ from loka.bounded_contexts.dating.domain.photo_check import PhotoCheck, PhotoRea
 from loka.bounded_contexts.dating.domain.profile import ADULT_AGE, Profile
 from loka.bounded_contexts.dating.domain.profile_reader import ProfileReader
 from loka.bounded_contexts.dating.domain.store import DatingStore
-from loka.bounded_contexts.dating.domain.talk import CLOSED
 from loka.bounded_contexts.dating.domain.talk_agent import TalkAgent
 from loka.bounded_contexts.dating.domain.talk_reader import TalkReader
 from loka.bounded_contexts.dating.presentation import exact, notices, replies
@@ -307,17 +307,29 @@ class DatingTurns:
             return await self._pay(turn, desk, member, uuid.UUID(str(matched)))
         return await self._propose(turn, desk, member, prefix="")
 
+    async def leave(self, desk: PlugDesk, member: Profile, *, now: datetime) -> None:
+        """Delete a profile, and say so to whoever was talking with them.
+
+        Arturo was never told Serena had left: he confirmed, then was guided to
+        a payment for nobody (30 Dec 2026)."""
+        talk = await self._store.open_talk_of(member.profile_id)
+        partner = (
+            await self._store.profile(talk.other(member.profile_id).profile_id) if talk else None
+        )
+        await self.matchmaking.withdraw(member)
+        if partner is not None:
+            await self.writer.tell(
+                desk, partner, notices.no_follow_up(member, more=False), now=now,
+                names=(member.first_name,),
+            )
+
     async def _withdraw(self, turn: PlugTurn, desk: PlugDesk, user: uuid.UUID) -> TurnOutcome:
         member = await self._store.named(user)
         if member is None:
             # Asked again once erased: « C'est fait ✅ » went out three times
             # to someone who had no profile left (replay of 2 Dec 2026).
             return await self._close(turn, desk, replies.nothing_to_withdraw(turn.language))
-        talk = await self._store.open_talk_of(member.profile_id)
-        if talk is not None:
-            talk.status = CLOSED
-            await self._store.save_talk(talk)
-        await self._store.withdraw(user)
+        await self.leave(desk, member, now=turn.now)
         return await self._close(turn, desk, replies.withdrawn(turn.language))
 
     async def _read(self, member: Profile) -> Profile:

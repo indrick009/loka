@@ -143,5 +143,9 @@ class DatingStore(Protocol):
     async def last_wrote(self) -> dict[uuid.UUID, datetime]:
         """Per user, when they last wrote to idia."""
 
+    async def open_to_profiles(self, user_id: uuid.UUID) -> bool:
+        """Fewer than ``UNANSWERED_PROFILES`` cards sent since they last wrote."""
+        ...
+
     async def liked_by_both(self, profile_id: uuid.UUID) -> list[uuid.UUID]:
         """Profiles that liked this member and that he liked back, oldest first."""

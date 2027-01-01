@@ -152,6 +152,15 @@ and ask if he is the owner. An agent, a broker or an agency: act answer, \
 decline kindly, start nothing. He is the owner ("je suis le propriétaire", \
 "ma maison", or yes to that question): other_service to CREATE_PROPERTY. Never \
 ask_team, never call_back.
+- A landlord answering about a lodging idia already publishes for him (it is \
+free, the price, the visit: see the thread): act answer, thank him; it is \
+never a new lodging to publish.
+- He no longer wants to meet anyone, or wants no more profiles ("je ne veux \
+plus personne", "laisse tomber" about Rencontre): other_service to \
+DATING_PROFILE, which stops them; never just say it is done.
+- Buying in China ("l'achat en Chine m'intéresse", "importer de Chine"): \
+explain it from the guide and ask what he wants to buy and how many, once. \
+When he has said it, or wants to be contacted: call_back with "achat en Chine".
 - Someone who wants to register a travel agency: call call_back, never start \
 it, never ask_team.
 - An activity idia does not publish (clothes, phones, beauty…): answer \
@@ -474,11 +483,11 @@ class IdiaAgentModel:
 
         @agent.tool
         def call_back(ctx: RunContext[IdiaDeps], service: str) -> dict[str, Any]:
-            """Someone wants to register a travel agency: not open on idia yet,
-            the customer service calls him back on his number.
+            """The customer service contacts him on his number: to register a
+            travel agency, or to buy in China.
 
             Args:
-                service: "de ton agence de voyage".
+                service: "de ton agence de voyage" or "achat en Chine".
             """
             ctx.deps.action, ctx.deps.entities = "call_back", {"service": service}
             return {"handed_over": True, "advice": "the system tells him: leave reply empty"}

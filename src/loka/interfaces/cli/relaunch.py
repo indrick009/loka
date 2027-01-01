@@ -50,10 +50,10 @@ from loka.bounded_contexts.conversation.infrastructure.composition import domain
 from loka.bounded_contexts.conversation.infrastructure.messaging_composition import (
     CONVERSATION_SESSION_REPOSITORY,
 )
+from loka.bounded_contexts.dating.infrastructure.store import SqlAlchemyDatingStore
 from loka.bounded_contexts.payment.domain.value_objects.mobile_operator import operator_of
 from loka.bounded_contexts.payment.infrastructure.operator_switch import RedisOperatorSwitch
 from loka.interfaces.cli import dating_resume
-from loka.interfaces.workers import profile_pushes
 from loka.shared.infrastructure.composition import unit_of_work
 from loka.shared.infrastructure.config.settings import Settings, get_settings
 from loka.shared.infrastructure.conversation_log import journal
@@ -128,6 +128,11 @@ async def plan(
     out: list[Relaunch] = []
     async with unit_of_work(database) as uow:
         rows = (await uow.session.execute(_MEMBERS)).all()
+        quiet = {
+            row[1]
+            for row in rows
+            if not await SqlAlchemyDatingStore(uow.session).open_to_profiles(row[1])
+        }
     try:
         for session_id, user_id, phone, flow, step, inbound, last_at, restaurant, profiled, sex in (
             rows
@@ -146,9 +151,7 @@ async def plan(
             item = _one(user_id, phone, flow, step, inbound, profiled, steps.get(user_id))
             if item.segment.startswith("rencontre: déblocage") and await _cannot_pay(phone):
                 item = replace(item, segment=f"{item.segment} ({_HELD_BACK} : opérateur coupé)")
-            elif item.segment.startswith("rencontre:") and not await profile_pushes.may_send(
-                redis, user_id, last_at
-            ):
+            elif item.segment.startswith("rencontre:") and user_id in quiet:
                 # Two profiles left unanswered: he asks for the next one himself
                 # (owner, 29 Dec 2026). News and greetings still go.
                 item = replace(
@@ -255,8 +258,6 @@ async def send(
             else:
                 await desk.notify(item.user_id, item.said, now=now, push="relaunch")
             await uow.commit()
-        if step is not None and step.card is not None:
-            await profile_pushes.sent(_REDIS, item.user_id, now)
         if item.segment == "particulier":
             await _release(settings, item.user_id, database)
         journal("relaunch", item.phone, segment=item.segment)

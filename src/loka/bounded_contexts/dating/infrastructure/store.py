@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from loka.bounded_contexts.dating.domain.attributes import Wish
+from loka.bounded_contexts.dating.domain.matching import UNANSWERED_PROFILES
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.domain.talk import MATCHED, OPEN, Side, Talk
 from loka.bounded_contexts.dating.infrastructure.models import (
@@ -492,6 +493,20 @@ class SqlAlchemyDatingStore:
             )
         )
         return {uuid.UUID(str(user)): at for user, at in rows.all() if at is not None}
+
+    async def open_to_profiles(self, user_id: uuid.UUID) -> bool:
+        cards = await self._session.scalar(
+            text(
+                "select count(*) from outbound_messages o join users u "
+                "on u.phone_e164 = o.recipient_phone where u.id = :user "
+                # A card, as ``presentation.exact.card`` writes it.
+                "and o.text ~ '^[^\\n]+ · [0-9]{2}( ans)? · [^\\n]+ · [^\\n]+$' "
+                "and o.queued_at > coalesce((select max(i.received_at) from inbound_messages i "
+                "where i.sender_phone = u.phone_e164), '-infinity')"
+            ),
+            {"user": user_id},
+        )
+        return int(cards or 0) < UNANSWERED_PROFILES
 
     async def matched_since(self, profile_id: uuid.UUID, since: datetime) -> bool:
         """A match opened since ``since``: the member is not shown anyone else."""

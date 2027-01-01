@@ -96,6 +96,18 @@ _CALL_BACK = {
     ),
 }
 _CALLED_BACK = "_called_back"
+# A service the team leads itself, not a registration (owner, 1 Jan 2027).
+CHINA = "achat en Chine"
+_CHINA = {
+    "fr": (
+        "C'est noté 🙏🏾 L'équipe idia te contacte sur ce numéro pour t'accompagner dans "
+        "ton achat en Chine."
+    ),
+    "en": (
+        "Noted 🙏🏾 The idia team will contact you on this number to help you with your "
+        "purchase in China."
+    ),
+}
 
 
 class TurnApplier:
@@ -274,9 +286,14 @@ class TurnApplier:
         The team is told once per service and conversation; the user, each time.
         """
         if session.context.get(_CALLED_BACK) != service and self._desk is not None:
+            wants = (
+                "est intéressé par l'achat en Chine"
+                if service == CHINA
+                else f"veut l'inscription {service} (fermée sur idia pour le moment)"
+            )
             alert = (
-                f"📞 À rappeler : {session.phone.e164} veut l'inscription {service} "
-                f"(fermée sur idia pour le moment). Son message : « {(text or '')[:200]} »"
+                f"📞 À rappeler : {session.phone.e164} {wants}. "
+                f"Son message : « {(text or '')[:200]} »"
             )
             for phone in self._team_phones:
                 await self._desk.notify_phone(phone, alert, now=cost.now)
@@ -287,7 +304,11 @@ class TurnApplier:
             replace(verdict, intent="SUPPORT"),
             cost,
             call=call,
-            reply_text=_CALL_BACK[language].format(service=service),
+            reply_text=(
+                _CHINA[language]
+                if service == CHINA
+                else _CALL_BACK[language].format(service=service)
+            ),
             text=text,
         )
 

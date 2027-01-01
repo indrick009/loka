@@ -91,8 +91,9 @@ GUIDE = {
     "Prestataires": (
         "Free during the launch promotion. A restaurant, a pastry or dessert seller, or "
         "a drinks seller publishes its menu of the day "
-        "(the hungry people around see it and order). Publishing lodgings to rent and "
-        "registering a travel agency are NOT open for now: whoever asks is called back by "
+        "(the hungry people around see it and order). Publishing a lodging to "
+        "rent is open to its owner only, never an agent or an agency. "
+        "Registering a travel agency is NOT open for now: whoever asks is called back by "
         "the customer service on his number; never start them. Whoever asks to promote "
         "his activity is "
         "told these and asked which one is his; his registration then starts. idia only "
@@ -117,6 +118,13 @@ GUIDE = {
         "A place to go out, meet, work or celebrate, found in idia's own base of places "
         "filled by members and managers, with what members say of them; idia never "
         "invents one."
+    ),
+    "Achat en Chine": (
+        "New (1 Jan 2027): idia accompanies people who want to buy in China, through the "
+        "purchase process, with its team. Nothing more is fixed here: never give a price, "
+        "a commission, a delay, a minimum quantity, a supplier or a shipping cost; the "
+        "team says them. Ask what he wants to buy and roughly how many, then the team "
+        "contacts him on his number."
     ),
     "Parrainage": (
         "After a first purchase, « mon lien » gives a personal link to share. Each time "

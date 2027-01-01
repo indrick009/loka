@@ -60,6 +60,10 @@ class NoticeWriter:
             # Checked before the model writes: a nudge refused by the daily
             # allowance was rewritten every 15 minutes all night, 26 to 27 Dec 2026.
             return False
+        if card is not None and not await self._turns._store.open_to_profiles(member.user_id):
+            # Every profile sent unasked passes here, whoever sends it.
+            journal("profile_held_back", str(member.user_id), about=card.first_name)
+            return False
         written = await self._written(
             desk, member, what, now=now, language=language, card=card
         )

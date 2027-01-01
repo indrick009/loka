@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Iterable, Mapping
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from loka.bounded_contexts.dating.domain.attributes import fit
 from loka.bounded_contexts.dating.domain.faces import Vector, appeal_to, taste
@@ -101,6 +101,17 @@ def interest(a: Profile, b: Profile, taste_of_a: Vector | None = None) -> float:
 
 
 ACTIVE_DAYS = 7
+# Cards a member may leave unanswered before idia sends none unasked, until
+# they write (owner, 29 Dec 2026). Counted from the messages really sent: a
+# counter started on the day of the rule let Aimée get fifteen (1 Jan 2027).
+UNANSWERED_PROFILES = 2
+# Douala hours between which idia shows someone unasked.
+FIRST_HOUR, LAST_HOUR = 8, 21
+_DOUALA = timezone(timedelta(hours=1))
+
+
+def by_day(now: datetime) -> bool:
+    return FIRST_HOUR <= now.astimezone(_DOUALA).hour < LAST_HOUR
 
 
 def is_active(last: datetime | None, now: datetime | None) -> bool:

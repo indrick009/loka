@@ -23,6 +23,8 @@ _NO = ("non", "no", "pas maintenant", "plus tard", "annule")
 # « Payé » was not understood (Bérenger, 29 Dec 2026).
 _YES = ("payer", "paye", "payé", "oui", "yes", "ok", "d'accord", "dac", "vas-y", "go")
 
+_DENIES = frozenset({"pas", "aucun", "aucune", "sans", "jamais", "not", "without", "don"})
+
 NEEDS_NUMBER = "needs-number"
 OTHER_NUMBER = "other-number"
 """He named an operator his WhatsApp number is not on: ask that number."""
@@ -73,6 +75,10 @@ def payer_answer(text: str | None, own_phone: str) -> str | None:
         return f"+237{typed}" if operator_of(typed) else NEEDS_NUMBER
     if folded.startswith(_NO):
         return ""
+    if _DENIES & set(re.findall(r"[a-zéèà]+", folded)):
+        # « J'ai pas de numéro camerounais avec momo » was charged for naming
+        # MoMo (Joseph, 30 Dec 2026): what he does not have is never charged.
+        return None
     named = operator_named(folded)
     if named is not None:
         # « J'ai seulement Orange Money » (Patrick, 28 Dec 2026) was read as

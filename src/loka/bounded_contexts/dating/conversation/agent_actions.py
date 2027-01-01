@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from loka.bounded_contexts.conversation.application.plugs.turn import PlugDesk, PlugTurn, Steer
@@ -46,7 +47,7 @@ from loka.bounded_contexts.dating.conversation.keys import (
     TRAIT_TOPIC,
 )
 from loka.bounded_contexts.dating.conversation.shown import remember_shown, shown_before
-from loka.bounded_contexts.dating.domain.matching import wishes_fit
+from loka.bounded_contexts.dating.domain.matching import by_day, wishes_fit
 from loka.bounded_contexts.dating.domain.profile import Profile
 from loka.bounded_contexts.dating.presentation import notices as said
 from loka.shared.domain.knowledge.speech import stickers
@@ -376,7 +377,7 @@ class TurnActions:
             return self._refuse(
                 "withdraw", "member_words doit être recopié mot pour mot de son message"
             )
-        await self._mm.withdraw(self.member)
+        await self._turns.leave(self._desk, self.member, now=self._turn.now)
         self.proposed, self.pending = None, Pending()
         return self._report(
             "withdraw", "profil supprimé",
@@ -432,6 +433,13 @@ class TurnActions:
             self.outcome.reply_text,
         )
 
+    async def _shown_at_once(self, to: Profile) -> bool:
+        """Someone who wrote today, by day. Aimée, silent for two days, got a
+        card at 23:54 for each yes, whatever its rating (30 Dec 2026)."""
+        now = self._turn.now
+        last = (await self._turns._store.last_wrote()).get(to.user_id)
+        return by_day(now) and last is not None and now - last < timedelta(hours=24)
+
     async def _deliver(self, notices: tuple[Notice, ...]) -> None:
         """News for other members, when they are free to hear it: never into a
         talk under way nor while they answer something else."""
@@ -453,6 +461,8 @@ class TurnActions:
                     names=(about.first_name,),
                 )
             elif notice.kind == "proposed":
+                if not await self._shown_at_once(to):
+                    continue  # the reminders show the best rated first, by day
                 steer = Steer(
                     flow=FlowName.DATING_PROFILE,
                     step=FlowStep.COLLECT_CHOICE,
